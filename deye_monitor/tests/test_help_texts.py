@@ -147,3 +147,60 @@ def test_overclaims_of_review33_are_gone() -> None:
 def test_sensor_view_carries_registers_for_the_popover_line() -> None:
     view = entry_view(load_profile("sg04lp3_lv_v105_8").entry("remote_run_enable"))
     assert view["registers"] == [80]
+
+
+def test_grid_signal_helps_state_the_corrected_release_conditions() -> None:
+    """Review 64: no release on a bare SOC crossing, no stop SOC, qualified R129, no wall clock."""
+    phrases: dict[str, tuple[tuple[str, str], ...]] = {
+        "grid_charge_start_soc": (
+            ("SOC-Startpfads", "SOC start path"),
+            ("Netz-Annahme", "grid is accepted"),
+            ("Niederspannungs-Fallback", "low-voltage fallback"),
+            ("Stopp-SOC", "stop SOC"),
+        ),
+        "external_signal": (
+            ("Netz-Annahme", "grid is accepted"),
+            ("Stopp-SOC", "stop SOC"),
+        ),
+        "generator_charge_enable": (
+            ("nur die gewöhnliche SOC-Freigabe", "only the ordinary SOC release"),
+            ("0 oder 1", "0 or 1"),
+        ),
+        "generator_max_run_time": (("240", "240"), ("keine Zeitgrenze", "no time limit")),
+        "generator_cooling_time": (("240", "240"), ("nur den Neustart", "only the restart")),
+        "signal_island_mode": (
+            ("befohlene Überlappung", "commanded overlap"),
+            ("nicht verifiziert", "unverified"),
+        ),
+        "dry_contact_2": (("R552 Bit 8", "R552 bit 8"), ("R140", "R140")),
+    }
+    for key, pairs in phrases.items():
+        table = SENSOR_HELP if key == "dry_contact_2" else WRITE_HELP
+        de, en = table[key]
+        for de_phrase, en_phrase in pairs:
+            assert de_phrase in de, (key, de_phrase)
+            assert en_phrase in en, (key, en_phrase)
+    for n in range(1, 7):
+        de, en = WRITE_HELP[f"tou_slot{n}_gen_charge"]
+        assert "Gate" in de and "gate" in en and "Netzschütz" in de and "grid contactor" in en
+    for table in (WRITE_HELP, SENSOR_HELP):
+        for key, (de, en) in table.items():
+            assert "einige Sekunden" not in de and "a few seconds" not in en, key
+
+
+def test_the_signal_lock_reason_and_setup_help_exist_in_both_languages() -> None:
+    from pathlib import Path
+
+    js = (Path(__file__).parents[1] / "src/deye_monitor/web/static/i18n.js").read_text("utf-8")
+    assert js.count("'writes.reason.gen_role_or_grid_contactor'") == 2
+    assert js.count("'writes.reason.slot_gen_role_or_grid_contactor'") == 2
+    assert js.count('"Generator start" and "Shared grid and generator logic"') == 1
+    assert js.count("Signal output G-start") == 1 and js.count("Signalausgang G-start") == 1
+
+
+def test_the_r129_help_binds_each_shutdown_count_to_its_r129_value() -> None:
+    from tests.test_gen_b2 import _swap_r129, shutdown_counts_bound
+
+    for text in WRITE_HELP["generator_charge_enable"]:  # DE and EN
+        assert shutdown_counts_bound(text), text
+        assert not shutdown_counts_bound(_swap_r129(text))

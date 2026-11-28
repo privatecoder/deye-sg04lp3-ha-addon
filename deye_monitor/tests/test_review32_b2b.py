@@ -605,7 +605,7 @@ async def test_the_generator_charge_flag_needs_a_positive_source_correct_generat
         status, body = await preview(rig, "deye1", "tou_slot1_gen_charge", 1)
         assert (status == 200) is ok, body
         if not ok:
-            assert body["error"]["params"]["reason"] == "gen_port_not_generator"
+            assert body["error"]["params"]["reason"] == "slot_gen_role_or_grid_contactor"
 
 
 # -- R32-10 ----------------------------------------------------------------------------------

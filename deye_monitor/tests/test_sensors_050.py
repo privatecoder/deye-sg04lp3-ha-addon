@@ -244,7 +244,10 @@ def test_the_signal_report_follows_a_described_signal_use() -> None:
     for use in ("none", "unknown"):
         assert "external_signal_reported" not in sel(external_signal_use=use)
     # nothing but the description selects it (and the signal answer adds nothing else)
-    assert sel(external_signal_use="grid_contactor") - sel() == {"external_signal_reported"}
+    assert sel(external_signal_use="grid_contactor") - sel() == {
+        "external_signal_reported",
+        "dry_contact_2",
+    }
 
 
 def test_a_description_without_drm_selects_no_drm_entity_whatever_the_other_answers() -> None:

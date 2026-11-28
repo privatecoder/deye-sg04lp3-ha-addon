@@ -964,7 +964,11 @@ class WriteService:
         }
         if desc.floor_feature is not None:  # the lowest value accepted now (a commissioned reserve)
             row["floor"] = self._effective_floor(inv, desc, words)
-        reason = self._feature_lock(inv, desc) or self._precondition(desc, words, cap, inv)
+        reason = (
+            ("no_battery" if desc.needs_battery and not inv.features.battery else None)
+            or self._feature_lock(inv, desc)
+            or self._precondition(desc, words, cap, inv)
+        )
         if reason is not None:
             row["state"], row["reason"] = "locked", reason
         if desc.report_registers:  # context only: shown, never validated or written
@@ -1216,6 +1220,31 @@ class WriteService:
         if selector != 0:
             return "gen_source_selector_unknown"
         return None
+
+    @staticmethod
+    def _guard_gen_or_grid_signal(
+        inv: InverterRuntime, desc: WriteDescriptor, words: Mapping[int, int]
+    ) -> str | None:
+        """R121 / R122 / R129 limit the one shared signal output, so they apply with the GEN
+        port as a generator (fresh R133 = 0) OR when the installation description says the
+        external signal drives a grid contactor (then regardless of R133)."""
+        if inv.features.external_signal_use == "grid_contactor":
+            return None
+        return None if words.get(R133) == 0 else "gen_role_or_grid_contactor"
+
+    @staticmethod
+    def _guard_slot_gen_signal(
+        inv: InverterRuntime, desc: WriteDescriptor, words: Mapping[int, int]
+    ) -> str | None:
+        """The slot "allow generator charging" bit: a grid contactor on the signal output (it
+        gates the Grid Signal start under ToU), OR a generator described at the GEN port with
+        fresh R133 = 0. The second branch keeps the generator description requirement."""
+        features = inv.features
+        if features.external_signal_use == "grid_contactor":
+            return None
+        if features.gen_port_mode == "generator" and words.get(R133) == 0:
+            return None
+        return "slot_gen_role_or_grid_contactor"
 
     @staticmethod
     def _guard_ev_charger(

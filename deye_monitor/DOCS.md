@@ -376,7 +376,7 @@ questions; each starts as “I do not know” / “no” and then selects nothin
 | --- | --- | --- |
 | Export policy | export allowed, zero export to the load, zero export with external measurement, not applicable | no sensor yet; compared with R142 |
 | External grid/load measurement | none, CT, meter, CT and second meter, meter and second meter | the external grid currents/powers; with a CT also the CT self-check and direction results; compared with R344 |
-| External start/signal contact | nothing, grid contactor, generator start, shared grid and generator logic, other | no sensor (the signal flags are always offered); compared with R140 |
+| External start/signal contact | nothing, grid contactor, generator start, shared grid and generator logic, other | with grid contactor, generator start or shared logic the sensor "Signal output G-start (dry contact 2)" (R552 bit 8: software state of the Grid / Gen Signal output on CN2 pins 1–2; no mechanical feedback, no proof of continuity); the R140 configuration report (the configured request) is preselected for those three and for “other”. Saving one of the three answers adds the G-start sensor to an already saved selection on upgrade unless you removed it; a sensor added by hand stays when the answer changes; an inverter never saved still waits for its first choice. With grid contactor the settings run time, cooling time, allow generator charging and the slot generator bits become available (explicit release is still required) |
 | Battery control basis | voltage, SOC, none | the matching protection and threshold settings in the release suggestion; compared with R111 |
 | Time-of-use schedule | yes / no | the schedule sensors and, in the release suggestion, the schedule settings; compared with R146 |
 
@@ -404,7 +404,10 @@ settings added in 0.5.0 follow below and are listed in full in SPEC 10.9. Everyt
 | GRID charging | Generator charge current | R125 | 0 to the model limit |
 | | GRID charge current | R128 | 0 to the model limit |
 | | GRID charge enable | R130 | 0 or 1 (the whole register) |
-| | GRID charge start SOC | R127 | 10 to 90 %, SOC mode only |
+| | GRID charge start SOC | R127 | 10 to 90 %, SOC mode only. Read only as the threshold of the SOC start path of the Grid Signal (dry contact G-start, CN2 pins 1–2): the signal starts strictly below it (SOC ≤ value - 1 %); a separate low-voltage fallback (below 44.00 V) can also start the output. There is no configurable stop SOC: on the ordinary path with R129 = 0 the output is released at SOC ≥ value only once the grid is accepted and the battery-released flag is set; after an island low-battery shutdown that flag returns only with SOC above the restart SOC (R116) and voltage above 41 V. Independent releases can act earlier. Whether ordinary grid charging without the signal uses R127 is not established |
+| | GRID charge start voltage | R126 | 41.0 V to float − 2.0 V, never above 58.0 V, voltage mode only. Also the Grid Signal start threshold in voltage mode |
+| Signal output limits (available in the app with the GEN port as generator, or when the description says a grid contactor) | Allow generator charging | R129 | 0 or 1 only (the whole register; other values bypass the island shutdown, so they are never written). R129 = 1 blocks only the ordinary SOC-recovery release (SOC ≥ R127) of the Grid Signal. Other releases remain: the run time R121 (below 240), the active ToU slot losing its generator bit or a qualified ToU target, the “battery full” path in SOC mode (SOC ≥ 96 %, above 46 V, charge current at tail; voltage mode checks differently), cleared R140 request bits, and R129 and R130 both 0. Side effect: the island shutdown is first qualified at 201 loop passes with R129 = 0 and at 600 with R129 = 1 (the counter is capped at 600); elapsed time is unmeasured; one fault-log bit is suppressed and a GEN-flag reset is skipped. The GEN start path still needs R133 = 0 |
+| | Generator maximum running time / cooling time | R121 / R122 | 0 to 24 h in 0.5 h steps. They limit the shared signal output, so they apply to the Grid Signal too. R121: the firmware counts minutes while the output is on and caps the counter at 1440 before the strict test counter > 6 x R121: raw 0 releases from the first counted step, a value N below 240 after more than 6 x N counted minutes, and **24 h (240) means no time limit in firmware 1175** (the counter reaches exactly 1440 but never exceeds the compare value, so the run time never releases the output). R122: the firmware counts the time while the output is off (capped at 1440) and clears a latched timeout when that counter exceeds 6 x R122; it governs only the restart after a timeout release (a new start also needs the start condition again); at 240 elapsed time alone never clears a latched timeout. Open with R133 = 0, or with any R133 when the description says “grid contactor” |
 | Smart Load | OFF voltage / ON voltage | R134 / R136 | 38.00 to 63.00 V (0.01 V), voltage mode only; OFF < ON |
 | | OFF SOC / ON SOC | R135 / R137 | 0 to 100 %, SOC mode only; OFF < ON |
 | Time of Use schedule | Time of Use enable (bit 0 only) | R146 | 0 or 1, all other bits preserved |
@@ -412,9 +415,10 @@ settings added in 0.5.0 follow below and are listed in full in SPEC 10.9. Everyt
 | | Slot 1-6 discharge power | R154-R159 | 0 W to the rated power of the model |
 | | Slot 1-6 target SOC | R166-R171 | 0 to 100 %, SOC mode only |
 | | Slot 1-6 allow GRID charging (bit 0 only) | R172-R177 | 0 or 1, all other bits preserved |
+| | Slot 1-6 allow generator charging (bit 1 only) | R172-R177 | 0 or 1, all other bits preserved; available in the app when the description says a grid contactor, or with a generator described at the GEN port and fresh R133 = 0. While ToU is on (R146 bit 0 and today's weekday), this bit of the active slot is the gate for the Grid Signal start; the GRID bit is not enough. With ToU off the gate is open |
 | Island operation and signals | Force off-grid operation | R179 | 1 = forced off-grid, 0 = “Auto” (never “on-grid”); the whole register, any other stored value locks it |
-| | External signal (select Off / Grid Signal / Gen Signal) | R140 bits 0-1 | One word, mask `0x0003`, other bits preserved, never Off first; an incumbent “Both” is shown only; Gen Signal needs the GEN port as generator (R133 = 0); locked when the description says no external signal contact is used. The last change to Off releases an external contactor |
-| | Signal Island Mode | R178 bits 8-9 | ON writes the pair 11, OFF the pair 10, all other bits preserved; a stored pair 00/01 or `0xFFFF` locks it. Changes the grid-dependent relay policy of the whole parallel plant (N-PE bonding needs a verified wiring design) |
+| | External signal (select Off / Grid Signal / Gen Signal) | R140 bits 0-1 | One word, mask `0x0003`, other bits preserved, never Off first; an incumbent “Both” is shown only; Gen Signal needs the GEN port as generator (R133 = 0); locked when the description says no external signal contact is used. The last change to Off releases an external contactor. The Grid Signal starts on its SOC path below R127; on the ordinary path with R129 = 0 it is released at SOC ≥ R127 only once the grid is accepted and the battery-released flag is set (after an island low-battery shutdown: SOC above R116 and voltage above 41 V). R129 = 1 blocks only that SOC release; other releases (run time below 24 h, ToU, “battery full”) apply. There is no configurable stop SOC |
+| | Signal Island Mode | R178 bits 8-9 | ON writes the pair 11, OFF the pair 10, all other bits preserved; a stored pair 00/01 or `0xFFFF` locks it. Changes the grid-dependent relay policy of the whole parallel plant (N-PE bonding needs a verified wiring design). Firmware analysis (MCU2 1175), pair 11: with DE72 = 0 the firmware asserts the two island outputs in island operation; with DE72 ≠ 0 on grid return it commands the GRID relay first and clears the two outputs after 150 counts (commanded overlap); on grid loss it asserts them again; with the pair off it clears them. Count period, GPIO-to-contact assignment and actual contact overlap are unverified, and there is no feedback. The adjacent BMS Err_Stop pair (bits 10-11) is separate |
 | PV / MPPT | MPPT multi-point scanning | R341 bit 2 | 0 or 1, all other bits (bits 5-6 in particular) preserved; `0xFFFF` is refused |
 
 Values must be exact: a fractional or non-finite number is refused, nothing is rounded or clamped.
@@ -426,7 +430,9 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   ([Akkudoktor thread](https://akkudoktor.net/t/ansteuerung-pe-n-relay-fehlerhaft-sun-12k-sg04lp3-eu-sun-30k-sg01hp3-eu-am2/29040)).
   A Deye comparison reports much shorter gaps on MAIN 2006-1172-1807 (about 10 ms); later builds are not
   verified. A GRID source that is connected only now and then, such as a charging contactor, triggers these
-  transfers each time it switches. The app implements no workaround.
+  transfers each time it switches. The app implements no workaround. In the firmware analysis of MCU2 1175 (pair 11) the firmware
+  asserts the two island outputs in island operation (DE72 = 0); on grid return (DE72 ≠ 0) it commands the GRID relay first and clears the two island outputs after 150 counts:
+  a commanded overlap; count period, GPIO-to-contact assignment and actual contact overlap unverified.
 - **Model limit.** The limit of the four current settings is the app policy (5K 120 A, 6K 130 A,
   8K 185 A, 10K 210 A, 12K 240 A), selected from the rated power the inverter reports (registers
   20/21, exactly 5, 6, 8, 10 or 12 kW). For the charge and discharge current (R108/R109) the
@@ -462,7 +468,7 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   GRID charging”, not “force charging”; the generator charge bit of the same word stays untouched.
   The settings dialog shows, read-only next to the ToU group, the effective weekday filter
   (R146 bits 1-7 = Monday-Sunday; all zero means every day) and the inverter's own clock
-  (R62-R64). Not offered: the slot voltage words R160-R165 and the slot generator charge bit.
+  (R62-R64).
 - **Parallel plants.** All 41 registers lie in the settings block that the master copies to the
   slaves, so only the master is written (see below).
 

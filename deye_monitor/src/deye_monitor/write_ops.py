@@ -727,28 +727,31 @@ def _slot_descriptors(n: int) -> tuple[WriteDescriptor, ...]:
             ),
             risk=Text(
                 "Erlaubt in diesem Zeitabschnitt das Laden aus dem Generator (kein erzwungenes "
-                "Laden, kein Generatorstart). Nur mit einem in der Anlagenbeschreibung am "
-                "GEN-Anschluss beschriebenen Generator und frisch gelesenem R133 = 0; ein "
-                "Generator am GRID-Anschluss nutzt das Netzlade-Bit. Alle anderen Bits des "
+                "Laden, kein Generatorstart). Bei aktiver ToU (R146 Bit 0 und heutiger "
+                "Wochentag) ist dieses Bit des aktiven Zeitabschnitts das Gate für den Start des "
+                "Grid-Signals; das GRID-Bit allein genügt nicht. Bei ausgeschalteter ToU ist das "
+                "Gate offen. In der App nur, wenn die Anlagenbeschreibung ein Netzschütz am "
+                "Signalausgang angibt, oder mit einem am GEN-Anschluss beschriebenen Generator "
+                "und frisch gelesenem R133 = 0; ein Generator am GRID-Anschluss nutzt das "
+                "Netzlade-Bit. Alle anderen Bits des "
                 "Wortes bleiben unverändert.",
                 "Allows charging from the generator in this interval (not forced charging, no "
-                "generator start). Only with a generator described at the GEN port in the "
-                "installation description and R133 = 0 read fresh; a generator on the GRID port "
-                "uses the GRID charge bit. All other bits of the word stay unchanged.",
+                "generator start). While ToU is on (R146 bit 0 and today's weekday), this bit of "
+                "the active slot is the gate for the Grid Signal start; the GRID bit alone is "
+                "not enough. With ToU off the gate is open. In the app only when the installation "
+                "description says a grid contactor is on the signal output, or with a generator "
+                "described at the GEN port and R133 = 0 read fresh; a generator on the GRID "
+                "port uses the GRID charge bit. "
+                "All other bits of the word stay unchanged.",
             ),
             source=f"{_V}; contracts-1 (R{flags})",
             group="tou",
             needs_battery=True,
             tou=True,
-            feature_gates=(
-                FeatureGate(
-                    "gen_port_mode",
-                    frozenset({"unused", "smart_load", "ac_coupled"}),
-                    "gen_port_not_generator",
-                ),
-            ),
-            # positive, source-correct: the GEN port must be a generator now (fresh R133 = 0)
-            gates=(Gate(133, 0xFFFF, frozenset({0}), "gen_port_not_generator"),),
+            # a grid contactor on the signal output, OR a generator described at the GEN port with
+            # fresh R133 = 0 (the bit gates the Grid Signal start under ToU)
+            guards=("slot_gen_signal",),
+            context_registers=(133,),
         ),
         *(
             WriteDescriptor(
@@ -1162,11 +1165,12 @@ def _battery_descriptors() -> tuple[WriteDescriptor, ...]:
                 "R111 = 0), mindestens 41,0 V und höchstens die Float-Spannung (R101) "
                 "minus 2,0 V, nie über 58,0 V. Die App ändert die Float-Spannung nicht, um "
                 "einen Wert zuzulassen. Ob geladen wird, hängt zusätzlich von R130 und dem "
-                "Betriebszustand ab.",
+                "Betriebszustand ab. Auch Startschwelle des Grid-Signals im Spannungsmodus.",
                 "Below this battery voltage charging from the grid starts (voltage mode, R111 = "
                 "0), at least 41.0 V and at most the float voltage (R101) minus 2.0 V, never "
                 "above 58.0 V. The app never changes the float voltage to admit a value. "
-                "Whether it charges also depends on R130 and the operating state.",
+                "Whether it charges also depends on R130 and the operating state. Also the Grid "
+                "Signal start threshold in voltage mode.",
             ),
             high=5800,
             group="grid_charge",
@@ -1186,6 +1190,14 @@ _GEN_COMMON = (
     "Parallelanlage (vom Master kopiert).",
     " Only with the GEN port configured as a generator (R133 = 0). Applies to the whole "
     "parallel plant (copied from the master).",
+)
+_SIGNAL_COMMON = (
+    " In der App nur mit als Generator konfiguriertem GEN-Anschluss (R133 = 0) oder wenn die "
+    "Anlagenbeschreibung den externen Signalausgang als Netzschütz angibt. Gilt für die ganze "
+    "Parallelanlage (vom Master kopiert).",
+    " In the app only with the GEN port configured as a generator (R133 = 0) or when the "
+    "installation description says the external signal drives a grid contactor. Applies to the "
+    "whole parallel plant (copied from the master).",
 )
 _LCD_REPAIR = (
     " Der LCD-Dialog setzt beim Wechsel zusätzlich R129 zurück und kann Schwellen "
@@ -1213,21 +1225,51 @@ def _gen_hours(key: str, register: int, en: str, de: str, risk: Text) -> WriteDe
         risk=risk,
         source=f"{_V}; contracts-1 (R{register})",
         group="gen",
-        gates=(_GEN_ONLY,),
+        guards=("gen_or_grid_signal",),
+        context_registers=(133,),
     )
 
 
 def _gen_descriptors() -> tuple[WriteDescriptor, ...]:
     hours_risk = (
         "0 bis 24 h in Schritten von 0,5 h (das Register hält das Zehnfache, in Fünferschritten). "
-        "Null ist ein tatsächlich eingestellter Endpunkt, kein Nichtstun. Zu kurze Zeiten können "
-        "wiederholte Starts auslösen oder das Laden beenden, zu lange einen Generator "
-        "überfahren; die Firmware zählt in Sechser-Einheiten bis 1440, eine Uhrenkalibrierung "
-        "liegt nicht vor.",
+        "Der Wert begrenzt den gemeinsamen Signalausgang (Gen-Signal und Grid-Signal), nicht nur "
+        "einen Generator am GEN-Anschluss; eine Uhrenkalibrierung liegt nicht vor.",
         "0 to 24 h in steps of 0.5 h (the register holds ten times the number, in steps of "
-        "five). Zero is a real configured endpoint, not a no-op. Too short a time can cause "
-        "repeated starts or stop charging, too long can overrun a generator; the firmware "
-        "counts in units of six up to 1440 and no clock calibration is available.",
+        "five). The value limits the shared signal output (Gen Signal and Grid Signal), not "
+        "only a generator on the GEN port; no clock calibration is available.",
+    )
+    run_risk = (
+        " Die Firmware zählt Minuten, solange der Ausgang eingeschaltet ist, begrenzt den "
+        "Zähler auf 1440 und gibt den Ausgang frei, wenn der Zähler streng größer als das "
+        "Sechsfache des Registerwerts ist. Roh 0 gibt ihn ab dem ersten gezählten Schritt "
+        "frei; ein Wert N unter 240 nach mehr als 6 x N gezählten Minuten. 24 h (240) "
+        "bedeutet in Firmware 1175 keine Zeitgrenze: der Zähler überschreitet den "
+        "Vergleichswert nie, der Ausgang wird durch die Laufzeit nie freigegeben (andere "
+        "Freigaben gelten weiter). Zu kurze Zeiten beenden das Laden früh oder lösen "
+        "wiederholte Starts aus, zu lange überfahren einen Generator.",
+        " The firmware counts minutes while the output is on, caps the counter at 1440 and "
+        "releases the output when the counter is strictly greater than six times the "
+        "register value. Raw 0 releases it from the first counted step; a value N below 240 "
+        "after more than 6 x N counted minutes. 24 h (240) means no time limit in firmware "
+        "1175: the counter never exceeds the compare value, so the run time never releases "
+        "the output (other releases still apply). Too short a time ends charging early or "
+        "causes repeated starts, too long can overrun a generator.",
+    )
+    cool_risk = (
+        " Sie regelt nur den Neustart nach einer Freigabe durch die Laufzeit: Die Firmware "
+        "zählt die Zeit bei ausgeschaltetem Ausgang (begrenzt auf 1440) und löscht eine "
+        "eingerastete Zeitüberschreitung, wenn dieser Zähler streng größer als das "
+        "Sechsfache des Registerwerts ist; ein neuer Start braucht außerdem, dass die "
+        "Startbedingung erneut erfüllt ist. Bei 24 h (240) löscht die Zeit allein eine "
+        "eingerastete Zeitüberschreitung nie. Zu kurz kann wiederholte Starts auslösen, zu "
+        "lang hält den Ausgang unnötig still.",
+        " It governs only the restart after a release by the run time: the firmware counts "
+        "the time while the output is off (capped at 1440) and clears a latched timeout when "
+        "that counter is strictly greater than six times the register value; a new start "
+        "also needs the start condition to hold again. At 24 h (240) elapsed time alone "
+        "never clears a latched timeout. Too short can cause repeated starts, too long keeps "
+        "the output idle needlessly.",
     )
     out = [
         _gen_hours(
@@ -1235,14 +1277,20 @@ def _gen_descriptors() -> tuple[WriteDescriptor, ...]:
             121,
             "Generator maximum running time",
             "Generator-Höchstlaufzeit",
-            Text(hours_risk[0] + _GEN_COMMON[0], hours_risk[1] + _GEN_COMMON[1]),
+            Text(
+                hours_risk[0] + run_risk[0] + _SIGNAL_COMMON[0],
+                hours_risk[1] + run_risk[1] + _SIGNAL_COMMON[1],
+            ),
         ),
         _gen_hours(
             "generator_cooling_time",
             122,
             "Generator cooling time",
             "Generator-Abkühlzeit",
-            Text(hours_risk[0] + _GEN_COMMON[0], hours_risk[1] + _GEN_COMMON[1]),
+            Text(
+                hours_risk[0] + cool_risk[0] + _SIGNAL_COMMON[0],
+                hours_risk[1] + cool_risk[1] + _SIGNAL_COMMON[1],
+            ),
         ),
         _volt(
             "generator_charge_start_voltage",
@@ -1307,20 +1355,43 @@ def _gen_descriptors() -> tuple[WriteDescriptor, ...]:
             risk=Text(
                 "EIN erlaubt das Laden aus dem Generator und das externe Startverhalten, sofern "
                 "die übrigen Bedingungen erfüllt sind; es ist eine Erlaubnis, keine Zusage, dass "
-                "der Generator läuft. Das ganze Register wird als 0 oder 1 geschrieben; steht "
-                "ein anderer Wert darin, wird nicht geschrieben. Kontakt und Polarität sind aus "
-                "dem Wort nicht ableitbar." + _GEN_COMMON[0],
+                "der Generator läuft. Zusätzlich sperrt EIN nur die gewöhnliche Freigabe des "
+                "Grid-Signals bei SOC-Erholung (SOC ≥ R127). Andere Freigaben gelten weiter: die "
+                "Laufzeitgrenze (R121, nur unter 240), ein Zeitfenster, das sein Generator-Bit "
+                "verliert, oder ein erreichtes ToU-Ziel, der Pfad „Batterie voll“ im SOC-Modus "
+                "(SOC ≥ 96 %, über 46 V, Ladestrom im Auslauf; der Spannungsmodus prüft anders), "
+                "gelöschte R140-Anforderungsbits sowie R129 und R130 beide 0. Nebenwirkung: Die "
+                "Inselabschaltung wird erst ab 201 Durchläufen (R129 = 0) bzw. ab 600 Durchläufen "
+                "(R129 = 1, der Zähler ist auf 600 begrenzt) qualifiziert "
+                "(eine Zeit in Sekunden ist nicht belegt); ein Fehlerprotokoll-Bit wird "
+                "unterdrückt und ein Zurücksetzen des GEN-Flags entfällt. Der GEN-Startpfad "
+                "braucht weiter R133 = 0. Das ganze Register wird als 0 oder 1 geschrieben; "
+                "steht ein anderer Wert darin, wird nicht geschrieben, denn Werte außer 0 und 1 "
+                "umgehen die Inselabschaltung (Tiefentladungsgefahr). Kontakt und Polarität "
+                "sind aus dem Wort nicht ableitbar." + _SIGNAL_COMMON[0],
                 "ON permits charging from the generator and the external start behaviour when "
                 "the other conditions hold; it is a permission, not a promise that the "
-                "generator runs. The whole register is written as 0 or 1; if it holds anything "
-                "else nothing is written. Contact and polarity cannot be derived from the "
-                "word." + _GEN_COMMON[1],
+                "generator runs. In addition ON blocks only the ordinary SOC-recovery release of "
+                "the Grid Signal (SOC ≥ R127). Other releases still apply: the run-time limit "
+                "(R121, below 240 only), the active slot losing its generator bit or a qualified "
+                "ToU target, the “battery full” path in SOC mode (SOC ≥ 96 %, above 46 V, charge "
+                "current at tail; voltage mode checks differently), cleared R140 request bits, "
+                "and R129 and R130 both 0. Side effect: the island shutdown is qualified only "
+                "from 201 loop passes (R129 = 0) or from 600 passes (R129 = 1, the counter is "
+                "capped "
+                "at 600); elapsed time is unmeasured; "
+                "one fault-log bit is suppressed and a GEN-flag reset is skipped. The GEN start "
+                "path still needs R133 = 0. The whole register is written as 0 or 1; if it holds "
+                "anything else nothing is written, because values other than 0 and 1 bypass the "
+                "island shutdown (over-discharge hazard). Contact and polarity cannot be "
+                "derived from the word." + _SIGNAL_COMMON[1],
             ),
             source=f"{_V}; contracts-1 (R129)",
             group="gen",
             needs_battery=True,
             whole_word_bool=True,
-            gates=(_GEN_ONLY,),
+            guards=("gen_or_grid_signal",),
+            context_registers=(133,),
         ),
         WriteDescriptor(
             key="ac_coupling_upper_frequency",
@@ -2266,10 +2337,26 @@ def _build() -> tuple[WriteDescriptor, ...]:
             127,
             name=Text("Netzladen ab SOC (R127)", "GRID charge start SOC (R127)"),
             risk=_soc_risk(
-                "Unter diesem SOC beginnt das Laden aus dem Netz (10 bis 90 %, so begrenzt es die "
-                "Firmware). Ob geladen wird, hängt zusätzlich von R130 und dem Betriebszustand ab.",
-                "Below this SOC charging from the grid starts (10 to 90 %, the firmware limit). "
-                "Whether it charges also depends on R130 and the operating state.",
+                "Startschwelle des SOC-Startpfads des Grid-Signals (Trockenkontakt G-start, R140): "
+                "das Signal startet streng unter diesem SOC (10 bis 90 %, also ab SOC ≤ Wert - "
+                "1 %). Ein getrennter Niederspannungs-Fallback (unter 44,00 V) kann den Ausgang "
+                "auch bei höherem SOC starten. Einen einstellbaren Stopp-SOC gibt es nicht: mit "
+                "R129 = 0 wird der Ausgang auf dem gewöhnlichen Pfad bei SOC ≥ Wert erst "
+                "freigegeben, wenn das Netz "
+                "angenommen ist (und die Batterie-Freigabe gesetzt ist); nach einer "
+                "Inselabschaltung wegen Batterie leer erst über dem Neustart-SOC (R116) und bei "
+                "mehr als 41 V. Ob gewöhnliches Netzladen ohne Signal diesen Wert nutzt, ist "
+                "nicht belegt.",
+                "Threshold of the SOC start path of the Grid Signal (dry contact G-start, R140): "
+                "the signal starts strictly below this SOC (10 to 90 %, so at SOC ≤ value - "
+                "1 %). A separate low-voltage fallback (below 44.00 V) can start the output at a "
+                "higher SOC too. There is no configurable stop SOC: on the ordinary path with "
+                "R129 = 0 the "
+                "output is released at SOC ≥ value only once the grid is accepted (and the "
+                "battery-released "
+                "flag is set); after an island low-battery shutdown only above the restart SOC "
+                "(R116) and above 41 V. Whether ordinary grid charging without the signal uses "
+                "this value is not established.",
             ),
             low=10,
             high=90,
@@ -2451,13 +2538,27 @@ def _build() -> tuple[WriteDescriptor, ...]:
                 "Ändert die netzabhängige Relais-Vorgabe der ganzen Parallelanlage (vom Master "
                 "kopiert). Im Inselbetrieb kann das die N-PE-Verbindung schließen; Erdung und "
                 "Schutzverhalten setzen eine geprüfte Verdrahtung voraus. EIN schreibt das Paar "
-                "11, AUS das Paar 10; alle anderen Bit-Paare bleiben unverändert. Steht dort "
+                "11, AUS das Paar 10; alle anderen Bit-Paare bleiben unverändert. Bei 11 setzt "
+                "laut Firmware-Analyse (MCU2 1175) die Firmware im Inselbetrieb die beiden "
+                "Inselausgänge; kehrt das Netz zurück, befiehlt sie zuerst das GRID-Relais und "
+                "löscht die beiden Ausgänge nach 150 Zählungen (befohlene Überlappung); bei "
+                "Netzausfall setzt sie sie wieder, bei ausgeschaltetem Paar löscht sie sie. "
+                "Zählperiode, Zuordnung der Ausgänge zu den physischen Kontakten und tatsächliche "
+                "Kontaktüberlappung sind nicht verifiziert; eine Rückmeldung gibt es nicht. "
+                "Steht dort "
                 "00 oder 01 („keine Änderung“), ist der Zustand unbekannt und es wird nicht "
                 "geschrieben.",
                 "Changes the grid-dependent relay policy of the whole parallel plant (copied from "
                 "the master). In island operation this can close the N-PE bond; earthing and "
                 "protection behaviour require a verified wiring design. ON writes the pair 11, "
-                "OFF the pair 10; all other bit pairs stay unchanged. A pair of 00 or 01 (“no "
+                "OFF the pair 10; all other bit pairs stay unchanged. With 11 the firmware "
+                "analysis (MCU2 1175) asserts the two island outputs in island operation; when "
+                "the grid returns it commands the GRID relay first and clears the two outputs "
+                "after 150 counts (commanded overlap); on grid loss it asserts them again, with "
+                "the pair off it clears them. Count period, assignment of the outputs to the "
+                "physical contacts and actual contact overlap are unverified; there is no "
+                "feedback. A pair of 00 or "
+                "01 (“no "
                 "action”) is an unknown state and nothing is written.",
             ),
             source=f"{_V}; switches-1 (C070 widget 0x0810, MCU2 0x44410)",
@@ -2755,15 +2856,27 @@ def _build() -> tuple[WriteDescriptor, ...]:
                 "Wort geschrieben (nie erst Aus, dann Ein); alle anderen Bits des Wortes bleiben "
                 "unverändert. „Beide“ (ein vorhandener Wert) wird nur angezeigt und kann nicht "
                 "gewählt werden. Gen-Signal gibt es nur, wenn der GEN-Anschluss als Generator "
-                "konfiguriert ist (R133 = 0). Gilt für die ganze Parallelanlage (vom Master "
-                "kopiert).",
+                "konfiguriert ist (R133 = 0). Das Grid-Signal startet im SOC-Pfad unter "
+                "Netzladen-ab-SOC (R127) und wird auf dem gewöhnlichen Pfad mit R129 = 0 bei "
+                "SOC ≥ R127 erst nach Netz-Annahme und gesetzter Batterie-Freigabe freigegeben "
+                "(nach einer Inselabschaltung: SOC über R116 und über 41 V); R129 = 1 sperrt nur "
+                "diese SOC-Freigabe, andere Freigaben "
+                "(Laufzeit unter 24 h, ToU, „Batterie voll“) gelten weiter. Einen einstellbaren "
+                "Stopp-SOC gibt es nicht. Gilt für die ganze Parallelanlage (vom "
+                "Master kopiert).",
                 "Grid Signal and Gen Signal share one output (one latch): switching the source "
                 "can still release a connected external contactor, and the last change to Off "
                 "releases it. Exactly one word is written (never Off first, then On); all other "
                 "bits of the word stay unchanged. “Both” (an incumbent value) is shown only and "
                 "cannot be chosen. Gen Signal exists only while the GEN port is configured as a "
-                "generator (R133 = 0). Applies to the whole parallel plant (copied from the "
-                "master).",
+                "generator (R133 = 0). The Grid Signal starts on its SOC path below GRID "
+                "charge start SOC (R127) and, on the ordinary path with R129 = 0, is released at "
+                "SOC ≥ R127 only once the grid is accepted and the battery-released flag is set "
+                "(after an island low-battery shutdown: SOC above R116 and above 41 V); R129 = 1 "
+                "blocks only that SOC release, other releases "
+                "(run time below 24 h, ToU, “battery full”) still apply. There is no "
+                "configurable stop SOC. Applies to the whole parallel plant (copied "
+                "from the master).",
             ),
             source=f"{_V}; switches-1 Addendum 2 + owner update 02.11.2026; contracts-1 (R140)",
             group="signal",

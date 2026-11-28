@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Writes: "Allow generator charging", "Generator maximum running time" and "Generator cooling time" are also available when the installation description says the external signal drives a grid contactor, whatever the GEN port role (they limit the shared signal output). The six slot "allow generator charging" bits are available with a grid contactor too, or with a described GEN generator and fresh R133 = 0 as before (the active slot's bit gates the Grid Signal start while ToU is on). Other GEN settings stay tied to the GEN port. The settings suggestion adds the three signal settings for a grid contactor with a battery, and the six slot bits additionally need confirmed ToU use; explicit write release stays separate. The Web view now shows a battery-less plant's battery settings as locked ("no battery") like the preview does.
+- Saving "Grid contactor" in the installation description makes these settings available and preselects a sensor; it is still no release to write. A new lock reason names the fresh GEN role and the grid-contactor alternative.
+- The sensor "Dry contact 2" is renamed "Signal output G-start (dry contact 2)" (R552 bit 8: software state of the Grid / Gen Signal output on CN2 pins 1–2, not mechanical feedback; entity key unchanged). The R140 report remains the configured request. On upgrade, a saved selection of an inverter whose answer is grid contactor, generator start or shared logic gains the sensor automatically unless you removed it explicitly; a sensor you added by hand stays when the answer changes; an inverter never saved still waits for its first choice.
+- Corrected texts: GRID charge start SOC (R127) is the threshold of the Grid Signal SOC start path with no stop SOC (release at SOC ≥ R127 only after the grid is accepted); R129 = 1 blocks only the ordinary SOC release, other releases remain, no "few seconds" claim; run time 24 h (240) means no time limit in firmware 1175 and the cooling time governs only the restart after a timeout; Signal Island Mode and the N–PE note describe a commanded overlap (count period, contact assignment and actual overlap unverified).
+
 ## 0.5.10 — 2026-11-09
 
 - New diagnostic sensor "Plant DC/AC power difference": PV input + battery power − inverter AC output over all members, as a 5-minute mean (calculated from reported DC and AC values; includes standby consumption, losses within these measuring points, measurement deviations and energy exchanged between parallel units; not an efficiency). It is unknown while any member lacks one of the inputs.

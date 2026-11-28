@@ -210,17 +210,30 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "battery.",
     ),
     "grid_charge_start_soc": (
-        "Fällt der Ladezustand unter diesen Wert (10 bis 90 %), beginnt das Laden aus dem "
-        "Netz, sofern es freigegeben ist. Wirksam nur im SOC-Modus (R111 = 1).",
-        "If the state of charge falls below this value (10 to 90 %), charging from the "
-        "grid begins, provided it is enabled. Effective only in SOC mode (R111 = 1).",
+        "Schwelle des SOC-Startpfads des Grid-Signals (Trockenkontakt G-start, R140): Es "
+        "startet streng unter diesem Ladezustand (10 bis 90 %); ein getrennter "
+        "Niederspannungs-Fallback kann es auch bei höherem SOC starten. Einen Stopp-SOC "
+        "gibt es nicht: Auf dem gewöhnlichen Pfad wird der Ausgang mit R129 = 0 bei SOC ≥ Wert"
+        " erst nach Netz-Annahme und gesetzter Batterie-Freigabe freigegeben, nach einer "
+        "Inselabschaltung erst bei SOC über R116 und über 41 V. Ob "
+        "gewöhnliches Netzladen den Wert nutzt, ist nicht belegt. Wirksam nur im SOC-Modus "
+        "(R111 = 1).",
+        "Threshold of the SOC start path of the Grid Signal (dry contact G-start, R140): it"
+        " starts strictly below this state of charge (10 to 90 %); a separate low-voltage "
+        "fallback can start it at a higher SOC too. There is no stop SOC: on the ordinary path"
+        " with R129 = 0 the output is released at SOC ≥ value only once the grid is accepted"
+        " and the battery-released flag is set, after an island shutdown only with SOC above"
+        " R116 and above 41 V. Whether ordinary grid charging uses "
+        "the value is not established. Effective only in SOC mode (R111 = 1).",
     ),
     "grid_charge_start_voltage": (
         "Fällt die Batteriespannung unter diesen Wert, beginnt das Laden aus dem Netz, "
-        "sofern es freigegeben ist. Der Wert muss mindestens 2,0 V unter der "
+        "sofern es freigegeben ist. Auch Startschwelle des Grid-Signals im Spannungsmodus. "
+        "Der Wert muss mindestens 2,0 V unter der "
         "Float-Spannung liegen. Wirksam nur im Spannungsmodus (R111 = 0).",
         "If the battery voltage falls below this value, charging from the grid begins, "
-        "provided it is enabled. The value must be at least 2.0 V below the float "
+        "provided it is enabled. Also the Grid Signal start threshold in voltage mode. The "
+        "value must be at least 2.0 V below the float "
         "voltage. Effective only in voltage mode (R111 = 0).",
     ),
     "grid_charge_current": (
@@ -239,13 +252,22 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
     ),
     "generator_charge_enable": (
         "Erlaubt das Laden aus dem Generator und das externe Startverhalten, wenn die "
-        "übrigen Bedingungen erfüllt sind. Es ist eine Erlaubnis, keine Zusage, dass der "
-        "Generator läuft; Kontakt und Polarität lassen sich aus dem Wort nicht ableiten. "
-        "Nur mit dem GEN-Anschluss als Generator (R133 = 0).",
+        "übrigen Bedingungen erfüllt sind; eine Erlaubnis, keine Zusage. EIN sperrt "
+        "zusätzlich nur die gewöhnliche SOC-Freigabe des Grid-Signals (SOC ≥ R127); "
+        "Laufzeit unter 24 h, ToU, „Batterie voll“ und gelöschte R140-Bits geben es weiter "
+        "frei. Die Inselabschaltung wird erst später qualifiziert (ab 201 Durchläufen mit R129 = "
+        "0, ab 600 mit R129 = 1; die Zeit ist nicht gemessen). "
+        "Die App schreibt nur 0 oder 1, weil andere Werte die Inselabschaltung umgehen. In "
+        "der App verfügbar mit GEN als Generator (R133 = 0) oder Netzschütz am "
+        "Signalausgang.",
         "Permits charging from the generator and the external start behaviour when the "
-        "other conditions hold. It is a permission, not a promise that the generator "
-        "runs; contact and polarity cannot be derived from the word. Only with the GEN "
-        "port configured as a generator (R133 = 0).",
+        "other conditions hold; a permission, not a promise. ON also blocks only the "
+        "ordinary SOC release of the Grid Signal (SOC ≥ R127); run time below 24 h, ToU, "
+        "“battery full” and cleared R140 bits still release it. The island shutdown is "
+        "qualified later (from 201 passes with R129 = 0, from 600 with R129 = 1; elapsed time is "
+        "unmeasured). The app writes only 0 or 1, because "
+        "other values bypass the island shutdown. Available in the app with GEN as a "
+        "generator (R133 = 0) or a grid contactor on the signal output.",
     ),
     "generator_charge_start_voltage": (
         "Fällt die Batteriespannung unter diesen Wert, fordert der Spannungsmodus (R111 = "
@@ -265,26 +287,33 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "1. Only with the GEN port configured as a generator (R133 = 0).",
     ),
     "generator_max_run_time": (
-        "Laufzeitgrenze des Generators in der Ladeentscheidung der Firmware (0 bis 24 h): "
-        "Ist sie erreicht, schließt die Firmware ihre Generator-Freigabe. Zu kurz kann "
-        "wiederholte Starts auslösen oder das Laden beenden, zu lang kann den Generator "
-        "überfordern. Eine Uhrkalibrierung gibt es nicht. Nur mit dem GEN-Anschluss als "
-        "Generator (R133 = 0).",
-        "Run-time limit of the generator in the firmware's charge decision (0 to 24 h): "
-        "when it is reached, the firmware closes its generator gate. Too short can cause "
-        "repeated starts or end charging, too long can overrun the generator. No clock "
-        "calibration is available. Only with the GEN port configured as a generator (R133 "
-        "= 0).",
+        "Laufzeitgrenze des gemeinsamen Signalausgangs (0 bis 24 h), auch für das Grid-"
+        "Signal. Die Firmware zählt Minuten, solange der Ausgang an ist: Roh 0 gibt ihn "
+        "ab dem ersten gezählten Schritt frei, ein Wert N unter 240 nach mehr als 6 x N Minuten. "
+        "24 "
+        "h (240) bedeutet in Firmware 1175 keine Zeitgrenze. Zu kurz kann das Laden früh "
+        "beenden oder wiederholte Starts auslösen. In der App verfügbar mit GEN als "
+        "Generator (R133 = 0) oder Netzschütz am Signalausgang.",
+        "Run-time limit of the shared signal output (0 to 24 h), the Grid Signal included. "
+        "The firmware counts minutes while the output is on: raw 0 releases it from the "
+        "first counted step, a value N below 240 after more than 6 x N minutes. 24 h (240) means "
+        "no time limit in firmware 1175. Too short can end charging early or cause repeated"
+        " starts. Available in the app with GEN as a generator (R133 = 0) or a grid "
+        "contactor on the signal output.",
     ),
     "generator_cooling_time": (
-        "Abkühlzeit, die der Generator nach einem Lauf ruhen soll, bevor er wieder "
-        "starten darf (0 bis 24 h). Zu kurz kann wiederholte Starts auslösen, zu lang "
-        "hält den Generator unnötig still. Eine Uhrkalibrierung gibt es nicht. Nur mit "
-        "dem GEN-Anschluss als Generator (R133 = 0).",
-        "Cooling time the generator should rest after a run before it may start again (0 "
-        "to 24 h). Too short can cause repeated starts, too long keeps the generator idle "
-        "needlessly. No clock calibration is available. Only with the GEN port configured "
-        "as a generator (R133 = 0).",
+        "Ruhezeit des gemeinsamen Signalausgangs, auch für das Grid-Signal (0 bis 24 h). "
+        "Sie regelt nur den Neustart nach einer Freigabe durch die Laufzeit: Ein neuer "
+        "Start erfolgt erst nach Ablauf und wenn die Startbedingung erneut gilt. Bei 24 h "
+        "(240) löscht die Zeit allein eine eingerastete Zeitüberschreitung nie. Zu kurz "
+        "kann wiederholte Starts auslösen. In der App verfügbar mit GEN als Generator (R133"
+        " = 0) oder Netzschütz am Signalausgang.",
+        "Rest time of the shared signal output, the Grid Signal included (0 to 24 h). It "
+        "governs only the restart after a release by the run time: a new start happens only"
+        " after it has elapsed and the start condition holds again. At 24 h (240) elapsed "
+        "time alone never clears a latched timeout. Too short can cause repeated starts. "
+        "Available in the app with GEN as a generator (R133 = 0) or a grid contactor on the"
+        " signal output.",
     ),
     "gen_port_usage": (
         "Legt fest, wofür der GEN-Anschluss dient: Generator, Smart Load (schaltbarer "
@@ -377,28 +406,38 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "thresholds. Relevant for plants with the GEN port set to Smart Load.",
     ),
     "external_signal": (
-        "Wählt, ob der Wechselrichter über den Trockenkontakt ein externes Signal "
-        "ausgibt: Grid-Signal (Netzladung anfordern, zum Beispiel über ein Schütz) oder "
-        "Gen-Signal (Generator starten). Beide teilen sich denselben Ausgang; ein "
-        "Quellenwechsel kann einen angeschlossenen Schütz trotzdem lösen. Das Gen-Signal "
-        "wirkt nur, wenn der GEN-Anschluss als Generator konfiguriert ist (R133 = 0).",
+        "Wählt, ob der Wechselrichter über den Trockenkontakt ein externes Signal ausgibt: "
+        "Grid-Signal (Netzladung anfordern, zum Beispiel über ein Schütz) oder Gen-Signal "
+        "(Generator starten). Beide teilen sich denselben Ausgang; ein Quellenwechsel kann "
+        "einen Schütz trotzdem lösen. Gen-Signal nur mit GEN als Generator (R133 = 0). Das "
+        "Grid-Signal startet im SOC-Pfad unter R127; auf dem gewöhnlichen Pfad mit R129 = 0 "
+        "wird es bei SOC ≥ R127 erst nach Netz-Annahme und gesetzter Batterie-Freigabe "
+        "freigegeben (nach einer Inselabschaltung: SOC über R116 und über 41 V). Einen "
+        "Stopp-SOC gibt es nicht.",
         "Chooses whether the inverter outputs an external signal on its dry contact: Grid "
         "Signal (request grid charging, for example through a contactor) or Gen Signal "
         "(start a generator). Both share the same output; switching the source can still "
-        "release a connected contactor. Gen Signal works only while the GEN port is "
-        "configured as a generator (R133 = 0).",
+        "release a contactor. Gen Signal only with GEN as a generator (R133 = 0). The Grid "
+        "Signal starts on its SOC path below R127; on the ordinary path with R129 = 0 it is "
+        "released at SOC ≥ R127 only once the grid is accepted and the battery-released "
+        "flag is set (after an island shutdown: SOC above R116 and above 41 V). There is no "
+        "stop SOC.",
     ),
     "signal_island_mode": (
-        "Beeinflusst die netzabhängige Relaisstrategie der Anlage. Die Geräteoberfläche "
-        "nennt dasselbe Bitpaar „Signal Island Mode“, die Deye-Cloud „Neutral to earth "
-        "bonding“. Im Inselbetrieb kann das die N-PE-Verbindung schließen; Erdung und "
-        "Schutz verlangen eine geprüfte Verdrahtungsplanung. Eine Rückmeldung eines "
-        "Kontakts oder der Verbindung gibt es nicht.",
-        "Changes the grid-dependent relay policy of the plant. The device menu calls the "
-        "same bit pair “Signal Island Mode”, the Deye cloud “Neutral to earth bonding”. "
-        "In island operation this can close the N–PE bond; earthing and protection "
-        "require a verified wiring design. There is no feedback of a contact or of the "
-        "bond.",
+        "Beeinflusst die netzabhängige Relaisstrategie der Anlage; die Geräteoberfläche "
+        "nennt das Bitpaar „Signal Island Mode“, die Deye-Cloud „Neutral to earth bonding“."
+        " Laut Firmware-Analyse (MCU2 1175) setzt die Firmware bei Paar 11 im Inselbetrieb "
+        "die beiden Inselausgänge; bei Netzrückkehr befiehlt sie zuerst das GRID-Relais und"
+        " löscht sie nach 150 Zählungen (befohlene Überlappung). Zählperiode, Zuordnung zu "
+        "physischen Kontakten und tatsächliche Überlappung sind nicht verifiziert; eine "
+        "Rückmeldung gibt es nicht. Erdung und Schutz verlangen eine geprüfte Verdrahtung.",
+        "Changes the grid-dependent relay policy of the plant; the device menu calls the "
+        "bit pair “Signal Island Mode”, the Deye cloud “Neutral to earth bonding”. "
+        "According to the firmware analysis (MCU2 1175), with the pair 11 the firmware "
+        "asserts the two island outputs in island operation; on grid return it commands the"
+        " GRID relay first and clears them after 150 counts (commanded overlap). Count "
+        "period, assignment to physical contacts and actual overlap are unverified; there "
+        "is no feedback. Earthing and protection require a verified wiring design.",
     ),
     "force_off_grid": (
         "EIN erzwingt den Inselbetrieb, AUS („Auto“) lässt die normale Netzprüfung wieder "
@@ -834,10 +873,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot1_gen_charge": (
-        "Erlaubt in Zeitfenster 1 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 1. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 1 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 1; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot1_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 1. Die drei Bits sind "
@@ -901,10 +946,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot2_gen_charge": (
-        "Erlaubt in Zeitfenster 2 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 2. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 2 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 2; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot2_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 2. Die drei Bits sind "
@@ -968,10 +1019,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot3_gen_charge": (
-        "Erlaubt in Zeitfenster 3 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 3. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 3 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 3; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot3_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 3. Die drei Bits sind "
@@ -1035,10 +1092,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot4_gen_charge": (
-        "Erlaubt in Zeitfenster 4 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 4. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 4 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 4; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot4_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 4. Die drei Bits sind "
@@ -1102,10 +1165,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot5_gen_charge": (
-        "Erlaubt in Zeitfenster 5 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 5. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 5 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 5; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot5_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 5. Die drei Bits sind "
@@ -1169,10 +1238,16 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "other flags of the slot stay unchanged.",
     ),
     "tou_slot6_gen_charge": (
-        "Erlaubt in Zeitfenster 6 das Laden aus dem Generator. Es ist kein erzwungenes "
-        "Laden und kein Generatorstart; sinnvoll nur mit angeschlossenem Generator.",
-        "Allows charging from the generator in time slot 6. It is not forced charging and "
-        "starts no generator; useful only with a generator connected.",
+        "Erlaubt in Zeitfenster 6 das Laden aus dem Generator; kein erzwungenes Laden, kein"
+        " Generatorstart. Bei aktiver ToU ist dieses Bit des aktiven Zeitfensters das Gate "
+        "für den Start des Grid-Signals; das GRID-Bit genügt dafür nicht. Bei "
+        "ausgeschalteter ToU ist das Gate offen. In der App verfügbar mit einem Netzschütz "
+        "am Signalausgang oder mit GEN als Generator (R133 = 0).",
+        "Allows charging from the generator in time slot 6; not forced charging, no "
+        "generator start. While ToU is on, this bit of the active slot is the gate for the "
+        "Grid Signal start; the GRID bit is not enough for that. With ToU off the gate is "
+        "open. Available in the app with a grid contactor on the signal output or with GEN "
+        "as a generator (R133 = 0).",
     ),
     "tou_slot6_spain_gm": (
         "Nur im Spanien-Modus: Untermodus „GM“ von Zeitfenster 6. Die drei Bits sind "
@@ -1303,13 +1378,14 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
         "relay.",
     ),
     "dry_contact_2": (
-        "Zeigt den Softwarezustand von Trockenkontakt 2, der laut Firmware-Analyse "
-        "vermutlich das Grid-/Gen-Signal (R140) ausgibt. Eine Rückmeldung eines "
-        "angeschlossenen Schützes ist es nicht. Es ist der Softwarezustand, keine "
-        "mechanische Rückmeldung des Relais.",
-        "Shows the software state of dry contact 2, which firmware analysis suggests "
-        "carries the Grid / Gen signal (R140). It is no feedback from a connected "
-        "contactor. This is the software state, not mechanical feedback from the relay.",
+        "Zeigt den Softwarezustand des Grid-/Gen-Signalausgangs an CN2 Pin 1–2 (G-start, "
+        "R552 Bit 8). Die konfigurierte Anforderung zeigt dagegen die R140-Meldung. Es ist "
+        "der Softwarezustand, keine mechanische Rückmeldung des Relais und kein Beleg für "
+        "Durchgang an den Klemmen oder für ein angeschlossenes Schütz.",
+        "Shows the software state of the Grid / Gen Signal output on CN2 pins 1–2 (G-start,"
+        " R552 bit 8). The configured request is shown by the R140 report instead. It is "
+        "the software state, not mechanical feedback from the relay and no proof of "
+        "continuity at the terminals or of a connected contactor.",
     ),
     "bms_force_charge": (
         "Das BMS meldet eine Zwangsladung (Bit 1 von R222). Ob und wie der Wechselrichter "

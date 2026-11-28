@@ -1099,11 +1099,11 @@ entries:
   notes: Software relay/contact state, not mechanical feedback. Only explicitly named bits are decoded.
 - key: dry_contact_2
   name:
-    de: Trockenkontakt 2
-    en: Dry contact 2
+    de: Signalausgang G-start (Trockenkontakt 2)
+    en: Signal output G-start (dry contact 2)
   description:
-    de: "Softwarezustand des Trockenkontakts 2; keine mechanische Rückmeldung."
-    en: "Software state of dry contact 2; not mechanical feedback."
+    de: "Softwarezustand des Grid-/Gen-Signalausgangs an CN2 Pin 1–2 (G-start); keine mechanische Rückmeldung."
+    en: "Software state of the Grid / Gen Signal output on CN2 pins 1–2 (G-start); not mechanical feedback."
   addr: 552
   type: bitfield
   mask: 256
@@ -1114,14 +1114,19 @@ entries:
   group: status
   tags:
   - relay
-  requires: {}
+  requires:
+    feature: external_signal_use
+    in:
+    - grid_contactor
+    - generator_start
+    - shared_grid_and_generator_logic
   supported_on:
   - sg04lp3_eu
   support_status: supported
   release: profile_dependent
   source: "V105.8 registers.json inverter: R552 (TXT 3435-3451)"
   confidence: document_only
-  default_enabled: false
+  default_enabled: true
   notes: Software relay/contact state, not mechanical feedback. Only explicitly named bits are decoded.
 - key: relay_state_raw
   name:

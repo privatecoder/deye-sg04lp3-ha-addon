@@ -119,7 +119,9 @@ def suggested_operations(
             out.update(f"tou_slot{n}_soc" for n in range(1, TOU_SLOTS + 1))
         if basis == "voltage":
             out.update(f"tou_slot{n}_voltage" for n in range(1, TOU_SLOTS + 1))
-        if gen_mode == "generator":  # the generator-charge flag belongs to a generator on GEN
+        # the generator-charge flag belongs to a generator on GEN, and it gates the Grid Signal
+        # start under ToU, so a grid contactor on the signal output suggests it too
+        if gen_mode == "generator" or answer("external_signal_use") == "grid_contactor":
             out.update(f"tou_slot{n}_gen_charge" for n in range(1, TOU_SLOTS + 1))
     policy = answer("export_policy")
     # the allowance is a typed number without a model default (empty = None): a confirmed 0 W
@@ -161,6 +163,9 @@ def suggested_operations(
         "shared_grid_and_generator_logic",
     ):
         out.add("external_signal")
+    if battery and answer("external_signal_use") == "grid_contactor":
+        # R121 / R122 / R129 act on the shared signal output, so they apply to the Grid Signal too
+        out.update(("generator_charge_enable", "generator_max_run_time", "generator_cooling_time"))
     if mppt:
         out.add("mppt_scan")
     return tuple(k for k in OPERATION_KEYS if k in out and k in BY_KEY)

@@ -617,3 +617,12 @@ def test_a_parallel_member_names_the_gen_total_a_reported_share() -> None:
 
     assert name(False) == "GEN port power total"
     assert name(True) == "GEN reported share"
+
+
+def test_the_g_start_sensor_keeps_its_identity_and_state_topic_under_the_new_name() -> None:
+    _key, component = comp("dry_contact_2")
+    assert component["platform"] == "binary_sensor"
+    assert component["unique_id"] == "deye_ab12cd34_deye1_dry_contact_2"
+    assert component["name"] == "Signal output G-start (dry contact 2)"
+    assert component["state_topic"] == "deye/ab12cd34/deye1/status"
+    assert "dry_contact_2" in component["value_template"]

@@ -192,11 +192,15 @@ def _suggest(**over: object) -> tuple[str, ...]:
     return suggested_operations(Features.model_validate({**CHARGING_ONLY, **over}))
 
 
+# the run-time / cooling / enable settings act on the shared signal output (a grid contactor too)
+SIGNAL_LIMITS = {"generator_charge_enable", "generator_max_run_time", "generator_cooling_time"}
+
+
 @pytest.mark.parametrize("signal", ["none", "grid_contactor", "other", "unknown"])
 def test_the_signal_answer_never_changes_the_grid_suggestions(signal: str) -> None:
     base = set(_suggest(external_signal_use="none"))
     got = set(_suggest(external_signal_use=signal))
-    assert got - {"external_signal"} == base - {"external_signal"}
+    assert got - {"external_signal"} - SIGNAL_LIMITS == base - {"external_signal"}
     assert {"grid_reconnection_time", "grid_charge_enable", "force_off_grid"} <= got
 
 
@@ -240,7 +244,8 @@ def test_the_signal_answer_adds_no_sensor(p: Profile, hw: HardwareProfile) -> No
     f = Features.model_validate(CHARGING_ONLY)
     a = template_selection(p, hw, f.model_copy(update={"external_signal_use": "none"}))
     b = template_selection(p, hw, f.model_copy(update={"external_signal_use": "grid_contactor"}))
-    assert b - a == {"external_signal_reported"}  # its own report only, no GRID sensor
+    # its own report and the output state only, no GRID sensor
+    assert b - a == {"external_signal_reported", "dry_contact_2"}
     assert not a - b
 
 
@@ -382,3 +387,84 @@ def test_the_two_configuration_readbacks_follow_their_answers(
     assert "force_off_grid_reported" in template_selection(
         p, hw, Features(battery=False, bms=False, utility_grid=False, grid_port_use="unused")
     )
+
+
+@pytest.mark.parametrize(
+    ("signal", "expected"),
+    [
+        ("grid_contactor", True),
+        ("none", False),
+        ("generator_start", False),
+        ("shared_grid_and_generator_logic", False),
+        ("other", False),
+        ("unknown", False),
+    ],
+)
+def test_a_grid_contactor_also_suggests_the_signal_run_limits(signal: str, expected: bool) -> None:
+    got = set(_suggest(external_signal_use=signal)) & SIGNAL_LIMITS
+    assert got == (SIGNAL_LIMITS if expected else set())
+
+
+def test_the_signal_run_limits_need_a_battery() -> None:
+    got = set(_suggest(external_signal_use="grid_contactor", battery=False, bms=False))
+    assert not got & SIGNAL_LIMITS
+
+
+def test_the_signal_output_state_is_preselected_for_the_signal_answers(
+    p: Profile, hw: HardwareProfile
+) -> None:
+    f = Features.model_validate(CHARGING_ONLY)
+    for use in ("grid_contactor", "generator_start", "shared_grid_and_generator_logic"):
+        on = template_selection(p, hw, f.model_copy(update={"external_signal_use": use}))
+        assert "dry_contact_2" in on, use
+    for use in ("none", "other", "unknown"):
+        off = template_selection(p, hw, f.model_copy(update={"external_signal_use": use}))
+        assert "dry_contact_2" not in off, use
+
+
+def test_the_signal_output_sensor_is_named_for_g_start() -> None:
+    entry = next(e for e in load_profile("sg04lp3_lv_v105_8").entries if e.key == "dry_contact_2")
+    assert entry.name.de == "Signalausgang G-start (Trockenkontakt 2)"
+    assert entry.name.en == "Signal output G-start (dry contact 2)"
+    assert entry.description is not None
+    assert "CN2" in entry.description.en and "not mechanical feedback" in entry.description.en
+
+
+SLOT_GEN = {f"tou_slot{n}_gen_charge" for n in range(1, 7)}
+
+
+@pytest.mark.parametrize(
+    ("update", "expected"),
+    [
+        ({"external_signal_use": "grid_contactor"}, True),
+        ({"gen_port_mode": "generator"}, True),
+        ({"external_signal_use": "none"}, False),
+        ({"external_signal_use": "generator_start"}, False),
+        ({"external_signal_use": "unknown"}, False),
+        ({"external_signal_use": "grid_contactor", "tou_used": False}, False),
+        ({"external_signal_use": "grid_contactor", "battery": False, "bms": False}, False),
+    ],
+)
+def test_the_slot_generator_bits_are_suggested_for_a_contactor_or_a_generator(
+    update: dict[str, object], expected: bool
+) -> None:
+    got = set(_suggest(**{"tou_used": True, **update})) & SLOT_GEN
+    assert got == (SLOT_GEN if expected else set())
+
+
+def test_a_saved_selection_gains_the_g_start_sensor_unless_removed_or_manually_added() -> None:
+    from deye_monitor.selection import Record, resolve, specs_from_config
+    from tests.device_helpers import config
+    from tests.selection_helpers import two_inverters
+
+    eps, invs = two_inverters()
+    spec = specs_from_config(config(eps, invs))["deye1"]
+    on = Features.model_validate({**CHARGING_ONLY, "external_signal_use": "grid_contactor"})
+    off = Features.model_validate({**CHARGING_ONLY, "external_signal_use": "none"})
+    gained = resolve(spec, Record(on, frozenset({"bms_soc"}), frozenset()))  # an old saved record
+    assert "dry_contact_2" in gained.effective
+    removed = resolve(spec, Record(on, frozenset(), frozenset({"dry_contact_2"})))
+    assert "dry_contact_2" not in removed.effective
+    manual = resolve(spec, Record(off, frozenset({"dry_contact_2"}), frozenset()))
+    assert "dry_contact_2" in manual.effective
+    assert "dry_contact_2" not in resolve(spec, Record(off, frozenset(), frozenset())).effective
