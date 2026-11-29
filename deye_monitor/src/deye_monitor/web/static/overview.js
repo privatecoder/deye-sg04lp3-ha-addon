@@ -107,7 +107,7 @@ export function overviewView() {
         totals.members.map((m) => h('li', { class: m.stale ? 'hint warn' : 'hint info', 'data-member': m.id },
           `${m.name}${m.role === 'master' ? ` (${t('totals.master')})` : ''}: `,
           m.online ? (m.stale ? t('overview.member_stale') : t('overview.member_ok')) : t('overview.member_offline')))),
-      totals.master ? null : h('p', { class: 'note' }, t('overview.plant_no_master')));
+      totals.battery_source ? null : h('p', { class: 'note' }, t('overview.plant_no_master')));
   }
 
   function fact(label, value) {

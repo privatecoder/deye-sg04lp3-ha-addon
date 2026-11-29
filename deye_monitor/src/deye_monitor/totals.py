@@ -631,8 +631,18 @@ class PlantTotals:
         masters = [i for i in self.members if self._role_of(i) == "master"]
         return masters[0] if len(masters) == 1 else None
 
+    def battery_source(self) -> str | None:
+        """The member whose battery state and BMS values stand for the plant: the one parallel
+        master, or the sole member of a single-member plant when its fresh R336 role is
+        standalone or master (the evidence rule of ``reference()``); an unknown, failed, stale or
+        slave role gives ``None``."""
+        if len(self.members) == 1:
+            only = next(iter(self.members))
+            return only if self._reference_role_of(only) in ("standalone", "master") else None
+        return self.master()
+
     def _master_value(self, metric: Metric, now: float) -> float | None:
-        master = self.master()
+        master = self.battery_source()
         if master is None:
             return None
         member = self.members[master]
@@ -764,6 +774,7 @@ class PlantTotals:
             "active": True,
             "series": self.series.series,
             "master": self.master(),
+            "battery_source": self.battery_source(),
             "gen": self.gen_active(),
             "grid": self.grid_active(),
             "reference": self.reference(),

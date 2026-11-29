@@ -101,8 +101,8 @@ device loop and without the publisher.
   | Plant DC/AC power difference | diagnostic, calculated from the inverters' reported DC and AC values: PV input + battery power (discharging positive) − inverter AC output, over all members, as a 5-minute mean. Includes standby/auxiliary consumption, losses within these measuring points, measurement deviations and energy exchanged between parallel units; not a measured efficiency. `unknown` while any member lacks a selected, fresh PV channel its description names as used, battery voltage/current or the inverter output, and the mean restarts after such a gap |
   | Plant PV energy, battery charge, battery discharge, load energy | sums of the members' total counters (`total_increasing`); the series is in the entity id (`..._g<n>`) and the attribute `energy_series`, not in the name |
   | Plant ... today (PV, battery charge/discharge, load) | sums of the "today" counters, measurement only |
-  | Plant battery SOC, battery temperature | from the parallel **master** only (R336), never averaged; one entity each: the master's BMS value when it is selected, else the master's inverter value (R588 / R586); `unknown` without exactly one master among the members |
-  | Plant BMS voltage / current (bank), battery power (BMS) | from the master only, as above. BMS current is positive while charging, so the BMS power is negated to show discharging as positive |
+  | Plant battery SOC, battery temperature | from the **battery source** only, never averaged: the parallel master (R336), or the only member of a single-member plant when its fresh R336 role reads standalone or master (same evidence rule as the GRID reference; an unknown, failed, stale or slave role gives `unknown`); one entity each: the source's BMS value when it is selected, else its inverter value (R588 / R586); `unknown` without exactly one master among several members |
+  | Plant BMS voltage / current (bank), battery power (BMS) | from the battery source only, as above. BMS current is positive while charging, so the BMS power is negated to show discharging as positive |
   | Plant members / stale members / master / energy series | diagnostics; the members are attributes |
 
   **Reported LOAD and GEN: measurement scope matters.** LOAD is calculated from inverter/grid
@@ -150,7 +150,7 @@ device loop and without the publisher.
   feeds a plant total on a plant member: a master that supplies no load legitimately reads 0.
 * **Plant-total inputs.** In the sensor list every entry that feeds a plant total carries the chip
   "Plant total" (only on a member of the plant totals; battery state and BMS values only on the
-  master). Deselecting one shows what happens to that total (it becomes unknown, or no longer
+  battery source: the master, or the sole standalone member). Deselecting one shows what happens to that total (it becomes unknown, or no longer
   includes this share). Where a total has alternative sources (battery SOC and temperature: BMS
   first), an input that is only a fallback while a preferred one is selected shows "Plant total
   (fallback)". The list is derived from the same definition as the totals.

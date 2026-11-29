@@ -290,6 +290,56 @@ def test_without_exactly_one_master_the_battery_state_is_unknown(
     assert r.value("plant_battery_soc") is None and r.value("plant_battery_temperature") is None
 
 
+@pytest.mark.parametrize("role", ["standalone", "master"])
+def test_a_sole_member_with_a_fresh_role_is_the_battery_source(tmp_path: Path, role: str) -> None:
+    r = Rig(tmp_path, ids=("a",), roles={"a": role})
+    r.feed("a", battery_soc=80, bms_soc=81, bms_voltage=52.0, bms_current=-10, bms_temperature=17.5)
+    assert r.totals.battery_source() == "a"
+    assert r.value("plant_battery_soc") == 81
+    assert r.value("plant_battery_temperature") == 17.5
+    assert r.value("plant_bms_voltage") == 52.0
+    assert r.value("plant_bms_current") == -10
+    assert r.value("plant_bms_power") == 520
+    assert r.totals.view(r.now)["battery_source"] == "a"
+
+
+@pytest.mark.parametrize("role", [None, "slave"])
+def test_a_sole_member_without_a_fresh_standalone_or_master_role_is_unknown(
+    tmp_path: Path, role: str | None
+) -> None:
+    r = Rig(tmp_path, ids=("a",), roles={"a": role})
+    r.feed("a", battery_soc=80, bms_soc=81, bms_voltage=52.0, bms_current=-10, bms_temperature=17.5)
+    assert r.totals.battery_source() is None
+    for key in ("plant_battery_soc", "plant_battery_temperature", "plant_bms_power"):
+        assert r.value(key) is None
+
+
+def test_the_battery_source_follows_the_fresh_role_not_the_cached_one(tmp_path: Path) -> None:
+    fresh: dict[str, str | None] = {"a": "standalone"}
+    r = Rig(tmp_path, ids=("a",), roles={"a": "standalone"})
+    r.totals._reference_role_of = lambda i: fresh.get(i)
+    r.feed("a", battery_soc=80, bms_soc=81)
+    assert r.value("plant_battery_soc") == 81
+    fresh["a"] = None  # the R336 evidence went stale: never assume
+    assert r.value("plant_battery_soc") is None
+
+
+def test_two_members_without_a_master_stay_unknown_even_if_standalone(tmp_path: Path) -> None:
+    r = Rig(tmp_path, ids=("a", "b"), roles={"a": "standalone", "b": "standalone"})
+    for member in ("a", "b"):
+        r.feed(member, battery_soc=80, bms_soc=81)
+    assert r.totals.battery_source() is None
+    assert r.value("plant_battery_soc") is None
+
+
+def test_two_members_with_one_master_use_the_master(tmp_path: Path) -> None:
+    r = Rig(tmp_path, ids=("a", "b"), roles={"a": "master", "b": "slave"})
+    r.feed("a", battery_soc=80, bms_soc=81)
+    r.feed("b", battery_soc=0, bms_soc=0)
+    assert r.totals.battery_source() == "a" == r.totals.master()
+    assert r.value("plant_battery_soc") == 81
+
+
 # -- series --------------------------------------------------------------------------------------
 
 

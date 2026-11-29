@@ -103,7 +103,7 @@ export function shownEntry(inv, entry) {
 export function plantInputsOf(inv, entry) {
   const totals = state.totals;
   if (!entry || !entry.plant_total || !totals || !totals.active || !(totals.members || []).some((m) => m.id === inv.id)) return [];
-  return entry.plant_total.filter((item) => !item.master_only || !totals.master || totals.master === inv.id);
+  return entry.plant_total.filter((item) => !item.master_only || !totals.battery_source || totals.battery_source === inv.id);
 }
 
 export function plantTotalName(item) {
