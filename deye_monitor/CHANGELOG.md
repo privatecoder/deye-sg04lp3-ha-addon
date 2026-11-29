@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.11 — 2026-11-29
 
 - Fixed: a single standalone inverter now gets the plant battery SOC, battery temperature and BMS values. They used to come from a parallel master only, so a lone inverter (R336 role standalone) showed "not known yet". The source is the one parallel master, or the only member of a single-member plant whose fresh R336 role is standalone or master; an unknown, failed, stale or slave role stays unknown. Several members behave as before. Label "Battery SOC (master)" is now "Battery SOC (master/standalone)".
 - Writes: "Allow generator charging", "Generator maximum running time" and "Generator cooling time" are also available when the installation description says the external signal drives a grid contactor, whatever the GEN port role (they limit the shared signal output). The six slot "allow generator charging" bits are available with a grid contactor too, or with a described GEN generator and fresh R133 = 0 as before (the active slot's bit gates the Grid Signal start while ToU is on). Other GEN settings stay tied to the GEN port. The settings suggestion adds the three signal settings for a grid contactor with a battery, and the six slot bits additionally need confirmed ToU use; explicit write release stays separate. The Web view now shows a battery-less plant's battery settings as locked ("no battery") like the preview does.
