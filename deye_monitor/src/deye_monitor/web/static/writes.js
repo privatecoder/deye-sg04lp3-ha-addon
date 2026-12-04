@@ -45,13 +45,20 @@ function capsText() {
   return writes.charge_branch_cap ? `${caps}; ${t('writes.range.branch', { amps: writes.charge_branch_cap })}` : caps;
 }
 
+// A machine reason code as plain text (the API and MQTT keep the code): the known reason text, else a
+// neutral sentence. Never a raw token.
+function plainReason(code) {
+  const key = `writes.reason.${code}`;
+  return t(key) === key ? t('writes.reason.unlisted') : t(key);
+}
+
 // What the Home Assistant entities of this inverter show and why (from the last fresh read).
 function entityLine(id) {
   const view = state.plant && state.plant.writes && state.plant.writes.entities && state.plant.writes.entities[id];
   if (!view) return null;
   const text = view.status === 'exposed'
     ? t('writes.entities.exposed')
-    : t('writes.entities.other', { status: t(`writes.entities.${view.status}`), reason: view.reason || '–' });
+    : t('writes.entities.other', { status: t(`writes.entities.${view.status}`), reason: view.reason ? plainReason(view.reason) : '–' });
   return h('p', { class: `note entities-state ${view.status}`, 'data-entities': id }, t('writes.entities.label'), ' ', text);
 }
 
@@ -225,22 +232,47 @@ export function openSettingsDialog(invId) {
   let lateTimer = null;
   let body = null;
 
-  const reasonText = (reason) => {
-    const key = `writes.reason.${reason}`;
-    return t(key) === key ? reason : t(key);
+  const valueText = (value) => (value === null || value === undefined ? t('value.unknown') : String(value));
+
+  // A reason code with the values behind it (setting, value, limit). No raw code or placeholder
+  // ever reaches the page: an unknown code falls back to its error text, then to a plain notice.
+  const reasonText = (reason, params) => {
+    const p = { ...(params || {}) };
+    if (p.companion !== undefined) {
+      const other = ops.get(p.companion);
+      p.companion = other ? localText(other.name) : String(p.companion);
+    }
+    let key = `writes.reason.${reason}`;
+    if (reason === 'companion_invalid' && p.companion !== undefined) key = 'writes.reason.companion_invalid_named';
+    if (reason === 'parallel_slave' && p.role === 'unknown') key = 'writes.reason.parallel_role_unknown';
+    if (reason === 'ev_soc_below_reserve' && p.proposed) key = 'writes.reason.ev_soc_proposed_below_reserve';
+    if (reason === 'export_limit_exceeded' && p.companion_value !== undefined) key = 'writes.reason.export_limit_exceeded_values';
+    for (const name of ['companion_value', 'child_value']) if (p[name] === null) p[name] = t('value.unknown');
+    if (t(key) === key) key = `error.${reason}`;
+    if (t(key) === key) return t('writes.reason.unlisted');
+    const text = t(key, p);
+    // a known template whose values are missing never shows its placeholders
+    return /\{\w+\}/.test(text) ? t('writes.reason.params_missing') : text;
+  };
+  // the reason of a recorded refusal: a wrapper code names the real reason in its parameters
+  const resultReason = (r) => {
+    const code = String(r.reason).split(':')[0];
+    const params = r.reason_params || {};
+    if (code === 'inverter_not_ready' || code === 'operation_locked') return reasonText(params.reason || code, params);
+    return reasonText(code, params);
   };
 
   function errorBanner(error) {
     if (!error) return null;
     let text = errorText(error);
-    if (error instanceof ApiError && (error.key === 'operation_locked' || error.key === 'inverter_not_ready')) text = t(`error.${error.key}`, { reason: reasonText(error.params.reason) });
-    if (error instanceof ApiError && error.key === 'parallel_slave') text = t('writes.slave_locked');
+    if (error instanceof ApiError && (error.key === 'operation_locked' || error.key === 'inverter_not_ready')) text = t(`error.${error.key}`, { reason: reasonText(error.params.reason, error.params) });
+    if (error instanceof ApiError && error.key === 'parallel_slave') text = error.params.role === 'unknown' ? reasonText('parallel_slave', error.params) : t('writes.slave_locked');
     if (error instanceof ApiError && (error.key === 'companion_invalid' || ((error.key === 'threshold_order' || error.key === 'tou_order') && error.params.ordering === 'group'))) {
       const other = ops.get(error.params.companion);
-      text = t(error.key === 'companion_invalid' ? 'error.companion_invalid' : 'error.group_order', { companion: other ? localText(other.name) : error.params.companion, companion_value: String(error.params.companion_value) });
+      text = t(error.key === 'companion_invalid' ? 'error.companion_invalid' : 'error.group_order', { companion: other ? localText(other.name) : error.params.companion, companion_value: valueText(error.params.companion_value) });
     } else if (error instanceof ApiError && (error.key === 'threshold_order' || error.key === 'tou_order')) {
       const other = ops.get(error.params.companion);
-      text = t(`error.${error.key}`, { companion: other ? localText(other.name) : error.params.companion, companion_value: String(error.params.companion_value), ordering: t(`writes.ordering.${error.params.ordering}`) });
+      text = t(`error.${error.key}`, { companion: other ? localText(other.name) : error.params.companion, companion_value: valueText(error.params.companion_value), ordering: t(`writes.ordering.${error.params.ordering}`) });
     }
     if (error instanceof ApiError && error.key === 'peer_unavailable') text = t('error.peer_unavailable', { peers: (error.params.peers || []).join(', ') });
     return h('p', { class: 'banner error', role: 'alert' }, text);
@@ -419,7 +451,7 @@ export function openSettingsDialog(invId) {
   function inputFor(op, id, locked, row) {
     if (op.kind === 'select') {
       const locks = (row && row.options) || {};
-      return h('select', { id, disabled: locked || view.busy }, op.options.filter((o) => o.writable).map((o) => h('option', { value: o.slug, disabled: Boolean(locks[o.slug]), 'data-option': o.slug }, locks[o.slug] ? `${localText(o.label)} (${reasonText(locks[o.slug])})` : localText(o.label))));
+      return h('select', { id, disabled: locked || view.busy }, op.options.filter((o) => o.writable).map((o) => h('option', { value: o.slug, disabled: Boolean(locks[o.slug]), 'data-option': o.slug }, locks[o.slug] ? `${localText(o.label)} (${reasonText(locks[o.slug], ((row && row.option_params) || {})[o.slug])})` : localText(o.label))));
     }
     if (op.kind === 'button') return h('input', { id, type: 'hidden', value: 'press' });
     if (op.kind === 'bit') return h('select', { id, disabled: locked || view.busy }, h('option', { value: '1' }, t('writes.bit.1')), h('option', { value: '0' }, t('writes.bit.0')));
@@ -452,7 +484,7 @@ export function openSettingsDialog(invId) {
     return h('article', { class: `write-row ${compact ? 'write-cell' : ''} ${locked ? 'locked' : ''}`, 'data-operation': row.key },
       compact ? h('h5', {}, title, helpButton(op.help, localText(op.name))) : h('h3', {}, title, helpButton(op.help, title)),
       locked
-        ? h('p', { class: 'banner warn' }, t('writes.locked', { reason: reasonText(row.reason) }))
+        ? h('p', { class: 'banner warn' }, t('writes.locked', { reason: reasonText(row.reason, row.reason_params) }))
         : h('p', { class: 'current' }, t('writes.current'), ': ', h('strong', { class: 'current-value' }, fmtValue(op, row.value)), ` (${hex(row.word)})`),
       h('p', { class: 'muted small', id: `${id}-help` }, limit),
       equalHint(row.key),
@@ -542,7 +574,7 @@ export function openSettingsDialog(invId) {
       h('h3', { id: 'write-result-title' }, t('writes.result.title')),
       h('p', { class: `banner ${good ? 'ok' : r.status === 'rejected' ? 'info' : 'warn'}`, role: 'status' },
         h('strong', { class: 'write-status' }, t(`writes.status.${r.status}`)), ' ', t(`writes.status_help.${r.status}`)),
-      r.reason ? h('p', { class: 'muted small' }, t('writes.result.reason', { reason: reasonText(String(r.reason).split(':')[0]) })) : null,
+      r.reason ? h('p', { class: 'muted small' }, t('writes.result.reason', { reason: resultReason(r) })) : null,
       h('p', { class: 'change' }, h('strong', {}, op ? localText(op.name) : r.operation), ': ', t('writes.preview.change', { old: fmtValue(op, r.old_value), new: fmtValue(op, r.requested_value) })),
       r.target && r.target.command_state && t(`writes.command.${r.target.command_state}`) !== `writes.command.${r.target.command_state}`
         ? h('p', { class: 'afci-command', 'data-command': r.target.command_state }, t(`writes.command.${r.target.command_state}`)) : null,

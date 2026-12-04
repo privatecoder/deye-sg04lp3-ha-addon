@@ -82,6 +82,7 @@ SENTINEL: Final = 0xFFFF
 CURVE_BATTERY_TYPES: Final = frozenset({0})
 VALID_CAPACITY: Final = frozenset(range(1, 2001))
 TOU_CONTEXT: Final = (62, 63, 64, 111, *range(148, 154))  # clock, battery basis, slot starts
+TOU_CLOCK: Final = (62, 63, 64)  # advances between preview and confirmation: never a conflict
 R146_SPAIN_BIT: Final = 0x0100  # ToU "Spain mode": a different firmware path (own switch)
 SPAIN_MASK: Final = R146_SPAIN_BIT
 TOU_SLOTS: Final = 6
@@ -286,6 +287,9 @@ class WriteDescriptor:
     # extra words they read, and the target-dependent check run on a change (``transition``).
     guards: tuple[str, ...] = ()
     context_registers: tuple[int, ...] = ()
+    # Fresh context words that change by themselves (the device clock): validated at the send
+    # point, but left out of the preview-vs-send comparison (no ``conflict`` for a tick).
+    volatile_registers: tuple[int, ...] = ()
     transition: str | None = None
     # Words read and reported next to the setting for context only (no validation, no write):
     # R179 beside R180, R344 beside R347.
@@ -520,7 +524,7 @@ def _smart(
         group="smart_load",
         needs_battery=True,
         requires_r111=R111_VOLTAGE if voltage else R111_SOC,
-        gates=(Gate(133, 0xFFFF, frozenset({1, 2}), "gen_not_smart_load"),),
+        gates=(Gate(133, 0xFFFF, frozenset({1, 2}), "gen_not_smart_load_or_ac"),),
         mode_order=ModeOrder(companion, 50 if voltage else 5, on_member=not off),
     )
 
@@ -828,10 +832,10 @@ _CHEMISTRY = (
 )
 _CURVE_GATE = (
     " Nur für Blei-/interne Ladekurve: Bei Batterietyp-Wort R98 = 1 mit gültigem BMS-Zustand "
-    "überspringt die Firmware diese Kurve; dann und bei CAN-BMS in der Anlagenbeschreibung "
+    "überspringt die Firmware diese Kurve; dann und bei einem BMS in der Anlagenbeschreibung "
     "ist die Einstellung gesperrt.",
     " Only for the lead / internal charge curve: with the battery type word R98 = 1 and a valid "
-    "BMS state the firmware skips this curve; then, and with a CAN BMS in the installation "
+    "BMS state the firmware skips this curve; then, and with a BMS in the installation "
     "description, the setting is locked.",
 )
 _STAGE_ORDER = (
@@ -1116,10 +1120,11 @@ def _battery_descriptors() -> tuple[WriteDescriptor, ...]:
             risk=Text(
                 "Wirkungsgradfaktor der internen SOC-Schätzung, 0,1 bis 100,0 % in Schritten "
                 "von 0,1 % (App-Bereich, kein Firmware-Limit). Ein falscher Wert verfälscht die "
-                "SOC-Schätzung. Gesperrt, solange die Kapazität (R102) nicht positiv ist.",
+                "SOC-Schätzung. Gesperrt, solange die Kapazität (R102) außerhalb von 1 bis "
+                "2000 Ah liegt.",
                 "Efficiency factor of the internal SOC estimator, 0.1 to 100.0 % in steps of "
                 "0.1 % (an app range, not a firmware limit). A wrong value skews the SOC "
-                "estimate. Locked while the capacity (R102) is not positive.",
+                "estimate. Locked while the capacity (R102) is outside 1 to 2000 Ah.",
             ),
             source=f"{_V}; contracts-1 (R114)",
             group="battery_setup",
@@ -1356,32 +1361,38 @@ def _gen_descriptors() -> tuple[WriteDescriptor, ...]:
                 "EIN erlaubt das Laden aus dem Generator und das externe Startverhalten, sofern "
                 "die übrigen Bedingungen erfüllt sind; es ist eine Erlaubnis, keine Zusage, dass "
                 "der Generator läuft. Zusätzlich sperrt EIN nur die gewöhnliche Freigabe des "
-                "Grid-Signals bei SOC-Erholung (SOC ≥ R127). Andere Freigaben gelten weiter: die "
+                "Grid-Signals bei SOC-Erholung (SOC ≥ Netzladen ab SOC, R127). Andere Freigaben "
+                "gelten weiter: die "
                 "Laufzeitgrenze (R121, nur unter 240), ein Zeitfenster, das sein Generator-Bit "
                 "verliert, oder ein erreichtes ToU-Ziel, der Pfad „Batterie voll“ im SOC-Modus "
                 "(SOC ≥ 96 %, über 46 V, Ladestrom im Auslauf; der Spannungsmodus prüft anders), "
-                "gelöschte R140-Anforderungsbits sowie R129 und R130 beide 0. Nebenwirkung: Die "
+                "gelöschte Anforderungsbits des Signalausgangs (R140) sowie „Generator-Laden "
+                "erlauben“ (R129) und „Netzladen aktivieren“ (R130) beide 0. Nebenwirkung: Die "
                 "Inselabschaltung wird erst ab 201 Durchläufen (R129 = 0) bzw. ab 600 Durchläufen "
                 "(R129 = 1, der Zähler ist auf 600 begrenzt) qualifiziert "
                 "(eine Zeit in Sekunden ist nicht belegt); ein Fehlerprotokoll-Bit wird "
                 "unterdrückt und ein Zurücksetzen des GEN-Flags entfällt. Der GEN-Startpfad "
-                "braucht weiter R133 = 0. Das ganze Register wird als 0 oder 1 geschrieben; "
+                "braucht weiter den GEN-Anschluss als Generator (R133 = 0). Das ganze "
+                "Register wird als 0 oder 1 geschrieben; "
                 "steht ein anderer Wert darin, wird nicht geschrieben, denn Werte außer 0 und 1 "
                 "umgehen die Inselabschaltung (Tiefentladungsgefahr). Kontakt und Polarität "
                 "sind aus dem Wort nicht ableitbar." + _SIGNAL_COMMON[0],
                 "ON permits charging from the generator and the external start behaviour when "
                 "the other conditions hold; it is a permission, not a promise that the "
                 "generator runs. In addition ON blocks only the ordinary SOC-recovery release of "
-                "the Grid Signal (SOC ≥ R127). Other releases still apply: the run-time limit "
+                "the Grid Signal (SOC ≥ GRID charge start SOC, R127). Other releases still apply: "
+                "the run-time limit "
                 "(R121, below 240 only), the active slot losing its generator bit or a qualified "
                 "ToU target, the “battery full” path in SOC mode (SOC ≥ 96 %, above 46 V, charge "
-                "current at tail; voltage mode checks differently), cleared R140 request bits, "
-                "and R129 and R130 both 0. Side effect: the island shutdown is qualified only "
+                "current at tail; voltage mode checks differently), cleared request bits of the "
+                "signal output (R140), and “Allow generator charging” (R129) and “GRID "
+                "charge enable” (R130) both 0. Side effect: the island shutdown is qualified only "
                 "from 201 loop passes (R129 = 0) or from 600 passes (R129 = 1, the counter is "
                 "capped "
                 "at 600); elapsed time is unmeasured; "
                 "one fault-log bit is suppressed and a GEN-flag reset is skipped. The GEN start "
-                "path still needs R133 = 0. The whole register is written as 0 or 1; if it holds "
+                "path still needs the GEN port set to generator (R133 = 0). The whole register is "
+                "written as 0 or 1; if it holds "
                 "anything else nothing is written, because values other than 0 and 1 bypass the "
                 "island shutdown (over-discharge hazard). Contact and polarity cannot be "
                 "derived from the word." + _SIGNAL_COMMON[1],
@@ -1597,7 +1608,7 @@ def _export_descriptors() -> tuple[WriteDescriptor, ...]:
             step=10,
             group="peak_shaving",
             gates=(Gate(178, 0x000C, frozenset({3}), "gen_peak_shaving_off"),),
-            guards=("gen_source",),
+            guards=("peak_status", "gen_source"),
             report_registers=(133, 189),
             envelope="generator_capacity_w",
         ),
@@ -1619,6 +1630,8 @@ def _export_descriptors() -> tuple[WriteDescriptor, ...]:
             step=100,
             group="peak_shaving",
             gates=(Gate(178, 0x0030, frozenset({3}), "grid_peak_shaving_off"),),
+            guards=("peak_status",),
+            context_registers=(178,),
             envelope="grid_limit_w",
         ),
         WriteDescriptor(
@@ -2341,7 +2354,8 @@ def _build() -> tuple[WriteDescriptor, ...]:
                 "das Signal startet streng unter diesem SOC (10 bis 90 %, also ab SOC ≤ Wert - "
                 "1 %). Ein getrennter Niederspannungs-Fallback (unter 44,00 V) kann den Ausgang "
                 "auch bei höherem SOC starten. Einen einstellbaren Stopp-SOC gibt es nicht: mit "
-                "R129 = 0 wird der Ausgang auf dem gewöhnlichen Pfad bei SOC ≥ Wert erst "
+                "„Generator-Laden erlauben“ = 0 (R129) wird der Ausgang auf dem gewöhnlichen "
+                "Pfad bei SOC ≥ Wert erst "
                 "freigegeben, wenn das Netz "
                 "angenommen ist (und die Batterie-Freigabe gesetzt ist); nach einer "
                 "Inselabschaltung wegen Batterie leer erst über dem Neustart-SOC (R116) und bei "
@@ -2351,7 +2365,7 @@ def _build() -> tuple[WriteDescriptor, ...]:
                 "the signal starts strictly below this SOC (10 to 90 %, so at SOC ≤ value - "
                 "1 %). A separate low-voltage fallback (below 44.00 V) can start the output at a "
                 "higher SOC too. There is no configurable stop SOC: on the ordinary path with "
-                "R129 = 0 the "
+                "“Allow generator charging” = 0 (R129) the "
                 "output is released at SOC ≥ value only once the grid is accepted (and the "
                 "battery-released "
                 "flag is set); after an island low-battery shutdown only above the restart SOC "
@@ -2462,6 +2476,7 @@ def _build() -> tuple[WriteDescriptor, ...]:
                 weekday=bit - 1,
                 guards=("tou_context",),
                 context_registers=TOU_CONTEXT,
+                volatile_registers=TOU_CLOCK,
             )
             for tag, de, en, bit in WEEKDAYS
         ),
@@ -2495,6 +2510,7 @@ def _build() -> tuple[WriteDescriptor, ...]:
             needs_battery=True,
             transition="spain_on",  # ON needs a valid schedule, clock and basis; OFF always works
             context_registers=TOU_CONTEXT,
+            volatile_registers=TOU_CLOCK,
         ),
         WriteDescriptor(
             key="force_off_grid",
@@ -2851,28 +2867,36 @@ def _build() -> tuple[WriteDescriptor, ...]:
             name=Text("Grid Signal / Gen Signal (R140)", "Grid Signal / Gen Signal (R140)"),
             risk=Text(
                 "Grid-Signal und Gen-Signal teilen sich einen Ausgang (einen Zwischenspeicher): "
-                "ein Wechsel der Quelle kann ein angeschlossenes externes Schütz trotzdem "
-                "lösen, und die letzte Änderung auf Aus löst es. Es wird immer ein einziges "
+                "ein Wechsel der Quelle kann die Anforderung an ein angeschlossenes externes "
+                "Schütz trotzdem ändern, und die letzte Änderung auf Aus nimmt die "
+                "G-start-Anforderung zurück. Ob ein angeschlossenes Schütz dabei abfällt, hängt "
+                "von Verdrahtung und Gerät ab. Es wird immer ein einziges "
                 "Wort geschrieben (nie erst Aus, dann Ein); alle anderen Bits des Wortes bleiben "
                 "unverändert. „Beide“ (ein vorhandener Wert) wird nur angezeigt und kann nicht "
                 "gewählt werden. Gen-Signal gibt es nur, wenn der GEN-Anschluss als Generator "
                 "konfiguriert ist (R133 = 0). Das Grid-Signal startet im SOC-Pfad unter "
-                "Netzladen-ab-SOC (R127) und wird auf dem gewöhnlichen Pfad mit R129 = 0 bei "
-                "SOC ≥ R127 erst nach Netz-Annahme und gesetzter Batterie-Freigabe freigegeben "
-                "(nach einer Inselabschaltung: SOC über R116 und über 41 V); R129 = 1 sperrt nur "
+                "Netzladen ab SOC (R127) und wird auf dem gewöhnlichen Pfad bei ausgeschaltetem "
+                "„Generator-Laden erlauben“ (R129 = 0) bei SOC ≥ Netzladen ab SOC erst nach "
+                "Netz-Annahme und gesetzter Batterie-Freigabe freigegeben (nach einer "
+                "Inselabschaltung: SOC über dem Neustart-SOC, R116, und über 41 V); "
+                "eingeschaltetes „Generator-Laden erlauben“ (R129 = 1) sperrt nur "
                 "diese SOC-Freigabe, andere Freigaben "
                 "(Laufzeit unter 24 h, ToU, „Batterie voll“) gelten weiter. Einen einstellbaren "
                 "Stopp-SOC gibt es nicht. Gilt für die ganze Parallelanlage (vom "
                 "Master kopiert).",
                 "Grid Signal and Gen Signal share one output (one latch): switching the source "
-                "can still release a connected external contactor, and the last change to Off "
-                "releases it. Exactly one word is written (never Off first, then On); all other "
+                "can still change the request to a connected external contactor, and the last "
+                "change to Off withdraws the G-start request. Whether a connected contactor "
+                "drops out then depends on the wiring and equipment. Exactly one word is "
+                "written (never Off first, then On); all other "
                 "bits of the word stay unchanged. “Both” (an incumbent value) is shown only and "
                 "cannot be chosen. Gen Signal exists only while the GEN port is configured as a "
                 "generator (R133 = 0). The Grid Signal starts on its SOC path below GRID "
-                "charge start SOC (R127) and, on the ordinary path with R129 = 0, is released at "
-                "SOC ≥ R127 only once the grid is accepted and the battery-released flag is set "
-                "(after an island low-battery shutdown: SOC above R116 and above 41 V); R129 = 1 "
+                "charge start SOC (R127) and, on the ordinary path with “Allow generator charging” "
+                "off (R129 = 0), is released at SOC ≥ GRID charge start SOC only once the grid "
+                "is accepted and the battery-released flag is set (after an island low-battery "
+                "shutdown: SOC above the battery restart SOC, R116, and above 41 V); “Allow "
+                "generator charging” on (R129 = 1) "
                 "blocks only that SOC release, other releases "
                 "(run time below 24 h, ToU, “battery full”) still apply. There is no "
                 "configurable stop SOC. Applies to the whole parallel plant (copied "

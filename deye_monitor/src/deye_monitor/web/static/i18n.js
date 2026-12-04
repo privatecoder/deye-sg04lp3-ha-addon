@@ -276,7 +276,7 @@ const de = {
   'feat.external_measurement.unknown_help': 'Keine Vorauswahl dazu.',
   'feat.value.external_measurement.unknown': 'Weiß ich nicht',
   'feat.external_signal_use.q': 'Was steuert der externe Signalausgang dieses Wechselrichters?',
-  'feat.external_signal_use.help': 'Beschreibt, was an den Signalausgang dieses Wechselrichters tatsächlich angeschlossen ist, nicht, ob irgendwo ein Schütz existiert. Es ändert die Antwort zum GRID-Anschluss nicht und ist keine Freigabe zum Schreiben. Es schlägt die Signal-Einstellungen vor, wählt bei „Netzschütz“, „Generator-Start“ und „Gemeinsame Logik für Netz und Generator“ den Sensor „Signalausgang G-start“ vor und macht bei „Netzschütz“ Laufzeit, Abkühlzeit, Generator-Laden erlauben und die Zeitfenster-Generatorbits für bereits freigegebene Einstellungen verfügbar.',
+  'feat.external_signal_use.help': 'Beschreibt, was an den Signalausgang dieses Wechselrichters tatsächlich angeschlossen ist, nicht, ob irgendwo ein Schütz existiert. Es ändert die Antwort zum GRID-Anschluss nicht und ist keine Freigabe zum Schreiben. Es schlägt die Signal-Einstellungen vor, wählt bei „Netzschütz“, „Generator-Start“ und „Gemeinsame Logik für Netz und Generator“ den Sensor „Signalausgang G-start“ vor und macht bei „Netzschütz“ die Einstellungen „Generator-Höchstlaufzeit“, „Generator-Abkühlzeit“, „Generator-Laden erlauben“ und „Generatorladen erlauben“ der Zeitfenster für bereits freigegebene Einstellungen verfügbar.',
   'feat.external_signal_use.none': 'Nichts',
   'feat.external_signal_use.none_help': 'Der Kontakt wird nicht genutzt.',
   'feat.value.external_signal_use.none': 'Nichts',
@@ -878,8 +878,8 @@ const de = {
   'writes.group.signal': 'Externes Signal',
   'writes.range.select': 'Eine der angebotenen Stufen (nur Bit 0-1, alle anderen Bits bleiben unverändert)',
   'writes.reason.gen_port_not_generator': 'Der GEN-Anschluss ist nicht als Generator eingestellt.',
-  'writes.reason.gen_role_or_grid_contactor': 'Nur wenn der GEN-Anschluss frisch gelesen als Generator eingestellt ist (R133 = 0), oder wenn die Anlagenbeschreibung ein Netzschütz am Signalausgang angibt.',
-  'writes.reason.slot_gen_role_or_grid_contactor': 'Nur wenn die Anlagenbeschreibung ein Netzschütz am Signalausgang angibt, oder wenn ein Generator am GEN-Anschluss beschrieben ist und der GEN-Anschluss frisch gelesen als Generator eingestellt ist (R133 = 0).',
+  'writes.reason.gen_role_or_grid_contactor': 'Nur wenn die aktuelle Auslesung zeigt, dass der GEN-Anschluss als Generator eingestellt ist (R133 = 0), oder wenn die Anlagenbeschreibung ein Netzschütz am Signalausgang angibt.',
+  'writes.reason.slot_gen_role_or_grid_contactor': 'Nur wenn die Anlagenbeschreibung ein Netzschütz am Signalausgang angibt, oder wenn ein Generator am GEN-Anschluss beschrieben ist und die aktuelle Auslesung zeigt, dass der GEN-Anschluss als Generator eingestellt ist (R133 = 0).',
   'writes.reason.signal_not_used': 'Die Anlagenbeschreibung nutzt keinen externen Signalkontakt oder ist unbeantwortet: bitte die Nutzung des Signals beschreiben.',
   'writes.group.battery_curve': 'Ladekurve (Blei / intern)',
   'writes.group.gen': 'GEN-Anschluss / Generator',
@@ -888,8 +888,8 @@ const de = {
   'writes.reason.port_role_not_described': 'Die Anlagenbeschreibung nennt diese Rolle für den GEN-Anschluss nicht.',
   'writes.group.battery_setup': 'Batterie-Parameter',
   'writes.reason.bms_curve_skipped': 'Diese Ladekurven-Einstellungen gibt es nur bei Blei-/interner Batteriesteuerung (R98 = 0).',
-  'writes.reason.bms_battery': 'Die Anlagenbeschreibung nennt eine Batterie mit CAN-BMS; die Ladekurve gilt nur für Blei / interne Steuerung.',
-  'writes.reason.capacity_not_positive': 'Die Batteriekapazität (R102) ist nicht positiv.',
+  'writes.reason.bms_battery': 'Die Anlagenbeschreibung nennt eine Batterie mit BMS; die Ladekurve gilt nur für Blei / interne Steuerung.',
+  'writes.reason.capacity_not_positive': 'Die Batteriekapazität (R102) liegt außerhalb des unterstützten Bereichs von 1 bis 2000 Ah.',
   'writes.reason.grid_port_unused': 'Der GRID-Anschluss ist in der Anlagenbeschreibung nicht belegt.',
   'error.bound_max': 'Der Wert verletzt die Grenze durch „{companion}“ (aktuell {companion_value}): erlaubt ist höchstens {limit}.',
   'error.bound_min': 'Der Wert verletzt die Grenze durch „{companion}“ (aktuell {companion_value}): erlaubt ist mindestens {limit}.',
@@ -931,6 +931,8 @@ const de = {
   'writes.result.unknown_note': 'Das Gerät hat nicht eindeutig geantwortet. Es wurde nichts wiederholt und nichts zurückgesetzt. Ein später gelesener Wert zeigt nicht, dass dieser Befehl ihn gesetzt hat. Prüfe den Wert am Display.',
   'writes.result.limits': 'Ein bestätigter Rücklesewert belegt nur den Wert im Einstellungsspeicher von MCU1. Er belegt weder, dass MCU2 den Wert übernommen hat, noch dass er einen Neustart überdauert, noch dass andere Wechselrichter folgen. Prüfe Display und Wirkung selbst.',
   'writes.result.drift': 'Der Wert hat sich seitdem geändert (jetzt {word}). Die App stellt ihn nicht von selbst wieder her.',
+  'writes.status.noop': 'Unverändert (nichts geschrieben)',
+  'writes.status_help.noop': 'Der Wert war schon so eingestellt; es wurde nichts gesendet.',
   'writes.status.pending': 'in Arbeit',
   'writes.status.rejected': 'Abgelehnt',
   'writes.status.sent': 'Gesendet',
@@ -953,9 +955,11 @@ const de = {
   'writes.audit.operation': 'Einstellung',
   'writes.audit.change': 'Rohwort',
   'writes.audit.status': 'Status',
-  'writes.reason.parallel_slave': 'Im Parallelbetrieb verteilt der Master diese Einstellungen an alle Geräte. Schreiben ist nur am Master möglich.',
+  'writes.reason.parallel_slave': 'Dieses Gerät ist ein Parallel-Slave, und der Master verteilt diese Einstellung an alle Geräte. Schreiben ist nur am Master möglich.',
+  'writes.reason.parallel_role_unknown': 'Die Parallelrolle dieses Geräts konnte nicht gelesen werden; deshalb wird nicht geschrieben, bis sie bekannt ist.',
   'writes.reason.model_unknown': 'Das Modell ist aus der Nennleistung nicht eindeutig bekannt (nur 5, 6, 8, 10 oder 12 kW).',
-  'writes.reason.gen_not_smart_load': 'Der GEN-Anschluss ist nicht als Smart Load eingestellt.',
+  'writes.reason.gen_not_smart_load': 'Der GEN-Anschluss ist nicht als Smart Load eingestellt (R133 = 1).',
+  'writes.reason.gen_not_smart_load_or_ac': 'Der GEN-Anschluss ist weder als Smart Load noch als AC-Kopplung eingestellt (R133 = 1 oder 2).',
   'writes.reason.envelope_missing': 'Die zugehörige Grenze der Anlage fehlt: bitte in „Anlage beschreiben“ eintragen (Einspeisegrenze, Netzanschlussgrenze, Generatorleistung bzw. Leistung von Lader/Zuleitung).',
   'writes.reason.envelope_too_low': 'Die in der Anlagenbeschreibung eingetragene Grenze liegt unter dem kleinsten zulässigen Wert dieser Einstellung.',
   'writes.reason.solar_sell_mode_required': 'Solar Sell gibt es nur bei Zero Export (R142 = 1 oder 2).',
@@ -977,10 +981,18 @@ const de = {
   'writes.reason.measurement_status_unreadable': 'Der Messstatus (Warnungen R553) ist nicht lesbar; der Messweg gilt als unbekannt.',
   'writes.reason.measurement_fault_active': 'Die Warnung „Zähler-Kommunikation“ (R553 Bit 3) ist aktiv; die externe Messung gilt als gestört.',
   'writes.reason.ev_reserve_missing': 'Die EV-Reserve im Inselbetrieb fehlt: bitte unter „Anlage beschreiben“ eintragen.',
-  'writes.reason.gen_source_on_grid': 'Der Generator-Eingang (R189) ist auf den GRID-Anschluss gestellt; diese Einstellung ist für diesen Aufbau nicht belegt und bleibt gesperrt.',
-  'writes.reason.gen_source_selector_unknown': 'Die Einstellung des Generator-Eingangs nennt keinen bekannten Anschluss (R189: 0 = GEN, 1 = GRID).',
+  'writes.reason.gen_source_on_grid': 'Der Generator-Eingang (R189: 1 = GRID) ist auf den GRID-Anschluss gestellt; diese Einstellung ist für diesen Aufbau nicht belegt und bleibt gesperrt.',
+  'writes.reason.gen_source_selector_unknown': 'Der Generator-Eingang (R189: 0 = GEN, 1 = GRID) nennt keinen bekannten Anschluss; die Generatorquelle ist nicht eindeutig.',
   'writes.reason.peak_context_unknown': 'Der Peak-Shaving-Zustand (R178) ist unbekannt; die dadurch wirksamen Leistungen können nicht geprüft werden.',
-  'writes.reason.peak_power_exceeds_envelope': 'Die Peak-Shaving-Leistung ({companion}: {companion_value}) liegt über der Grenze der Anlagenbeschreibung ({limit}); bitte erst senken.',
+  'writes.reason.peak_power_exceeds_envelope': 'Die Einstellung „{companion}“ steht auf {companion_value} W und liegt damit über dem höchsten zulässigen Wert dieser Einstellung ({limit} W: kleinster Wert aus Anlagenbeschreibung, Modellgrenze und Einstellbereich, auf die Schrittweite abgerundet); bitte erst senken.',
+  'writes.reason.params_missing': 'Diese Einstellung ist gerade nicht verfügbar; öffne den Dialog neu, um den genauen Grund zu sehen.',
+  'writes.reason.no_fresh_read': 'Es gibt noch keine aktuelle Auslesung des Geräts.',
+  'writes.reason.not_released': 'Die Einstellung ist für dieses Gerät nicht freigegeben.',
+  'writes.reason.unlisted': 'Der Grund wird hier nicht näher beschrieben; es wird nichts geschrieben.',
+  'writes.reason.companion_invalid_named': 'Der Wert der Einstellung „{companion}“ ist ungültig; es wird nichts geschrieben.',
+  'writes.reason.ev_soc_proposed_below_reserve': 'Die vorgeschlagene Inselbetrieb-SOC-Schwelle für das EV-Laden („{companion}“) von {companion_value} % läge unter der wirksamen Untergrenze ({limit} %: EV-Reserve der Anlagenbeschreibung bzw. Niedrig-SOC der Batterie); die Einstellung bleibt unverändert.',
+  'writes.reason.export_limit_exceeded_values': 'Die Einspeisegrenze „{companion}“ steht auf {companion_value} W und liegt damit über der Einspeisegrenze der Anlagenbeschreibung ({limit} W).',
+  'writes.reason.ev_soc_below_reserve': 'Die Inselbetrieb-SOC-Schwelle für das EV-Laden („{companion}“) steht auf {companion_value} % und liegt damit unter der wirksamen Untergrenze ({limit} %: EV-Reserve der Anlagenbeschreibung bzw. Niedrig-SOC der Batterie).',
   'writes.reason.export_allowance_zero': 'In der Anlagenbeschreibung ist eine Einspeisegrenze von 0 W eingetragen; Einspeisung wird nicht freigegeben.',
   'writes.reason.measurement_path_mismatch': 'Der konfigurierte Messweg (R344) passt nicht zum beschriebenen CT/Zähler.',
   'writes.reason.consumption_not_established': 'Der Befehl wurde quittiert, aber ob er verbraucht wurde, ist nicht feststellbar (der Wert steht wieder auf 1).',
@@ -1000,7 +1012,7 @@ const de = {
   'writes.reason.hardware_not_released': 'Dieses Hardwareprofil ist nicht für das Schreiben freigegeben.',
   'writes.reason.no_write_transport': 'Diese Verbindung kann nicht schreiben.',
   'writes.reason.read_failed': 'Der aktuelle Wert konnte nicht gelesen werden.',
-  'writes.reason.no_battery': 'Der Wechselrichter ist ohne Batterie eingestellt.',
+  'writes.reason.no_battery': 'Die Anlagenbeschreibung gibt für diesen Wechselrichter keine Batterie an.',
   'writes.reason.no_bms': 'Die Anlagenbeschreibung hat keine BMS-Kommunikation.',
   'writes.afci.hint': 'AFCI-Modul (R12): {version}. Lichtbogenfehler (R558 Bit 14): {fault}.',
   'writes.afci.fault.still_reported': 'wird gemeldet',
@@ -1042,15 +1054,16 @@ const de = {
   'error.companion_invalid': 'Ein anderer Wert der Gruppe („{companion}“, aktuell {companion_value}) ist ungültig. Es wird nicht geschrieben; bitte am Wechselrichter oder in der Cloud korrigieren.',
   'error.group_order': 'Die Gruppe ist an anderer Stelle nicht streng aufsteigend („{companion}“, aktuell {companion_value}). Es wird nicht geschrieben; bitte am Wechselrichter oder in der Cloud korrigieren.',
   'error.tou_order': 'Die Startzeiten müssen aufsteigen: Der Wert muss {ordering} „{companion}“ liegen (aktuell {companion_value}).',
-  'error.unexpected_bits': 'Das Register enthält einen unzulässigen Wert (mehr als 0 oder 1, oder den Platzhalter 0xFFFF); es wird nicht geschrieben.',
+  'error.unexpected_bits': 'Der aktuelle oder vorgeschlagene Wert ist ungültig. Entweder hat ein Schalter einen ungültigen Ein-/Aus-Wert oder der Wert ist reserviert (zum Beispiel 0xFFFF). Es wird nichts geschrieben.',
   'error.no_change': 'Der Wert ist bereits so eingestellt.',
+  'error.bound_child_min': 'Die Änderung würde die Grenze von „{child}“ verletzen (aktuell {child_value}, erlaubt ab {limit}). Dieses Gerät wird nicht automatisch angepasst.',
   'error.bound_child': 'Die Änderung würde die Grenze von „{child}“ verletzen (aktuell {child_value}, erlaubt bis {limit}). Dieses Gerät wird nicht automatisch angepasst.',
   'error.mode_companions_invalid': 'Die Schwellen des neuen Modus können nicht geprüft werden (Batteriemodus oder Schwellenwert unbekannt oder ungültig).',
   'error.mode_threshold_order': 'Die Schwellen passen nicht zum neuen Modus ({mode}): AUS {off}, EIN {on}. Zuerst die Schwellen korrigieren; die App ändert sie nicht.',
   'writes.preview.companions': 'Betroffene Einstellungen (nur angezeigt, nicht geändert)',
   'error.weekday_none': 'Mindestens ein Wochentag muss eingeschaltet bleiben.',
   'writes.reason.spain_mode_off': 'Nur im Spanien-Modus (R146 Bit 8) verfügbar.',
-  'error.no_battery': 'Der Wechselrichter ist ohne Batterie eingestellt.',
+  'error.no_battery': 'Die Anlagenbeschreibung gibt für diesen Wechselrichter keine Batterie an.',
   'error.model_unknown': 'Das Modell ist nicht bekannt.',
   'error.conflict': 'Der Wert hat sich seit der Vorschau geändert.',
   'error.read_failed': 'Der aktuelle Wert konnte nicht gelesen werden.',
@@ -1341,7 +1354,7 @@ const en = {
   'feat.external_measurement.unknown_help': 'No preselection for this.',
   'feat.value.external_measurement.unknown': 'I do not know',
   'feat.external_signal_use.q': 'What does this inverter\'s external signal output control?',
-  'feat.external_signal_use.help': 'Describes what is actually wired to this inverter\'s signal output, not whether a contactor exists somewhere. It does not change the GRID answer and is not a release to write. It suggests the signal settings, preselects the "Signal output G-start" sensor for "Grid contactor", "Generator start" and "Shared grid and generator logic" and, for "Grid contactor", makes the run time, cooling time, allow generator charging and the slot generator bits available for settings you have already released.',
+  'feat.external_signal_use.help': 'Describes what is actually wired to this inverter\'s signal output, not whether a contactor exists somewhere. It does not change the GRID answer and is not a release to write. It suggests the signal settings, preselects the "Signal output G-start" sensor for "Grid contactor", "Generator start" and "Shared grid and generator logic" and, for "Grid contactor", makes the settings "Generator maximum running time", "Generator cooling time", "Allow generator charging" and the slot setting "allow generator charging" available for settings you have already released.',
   'feat.external_signal_use.none': 'Nothing',
   'feat.external_signal_use.none_help': 'The contact is not used.',
   'feat.value.external_signal_use.none': 'Nothing',
@@ -1943,8 +1956,8 @@ const en = {
   'writes.group.signal': 'External signal',
   'writes.range.select': 'One of the offered levels (bits 0-1 only, all other bits stay unchanged)',
   'writes.reason.gen_port_not_generator': 'The GEN port is not set to generator.',
-  'writes.reason.gen_role_or_grid_contactor': 'Only when the GEN port is freshly read as set to generator (R133 = 0), or when the installation description says a grid contactor is on the signal output.',
-  'writes.reason.slot_gen_role_or_grid_contactor': 'Only when the installation description says a grid contactor is on the signal output, or when a generator is described at the GEN port and the GEN port is freshly read as set to generator (R133 = 0).',
+  'writes.reason.gen_role_or_grid_contactor': 'Only when the latest reading shows that the GEN port is set to generator (R133 = 0), or when the installation description says a grid contactor is on the signal output.',
+  'writes.reason.slot_gen_role_or_grid_contactor': 'Only when the installation description says a grid contactor is on the signal output, or when a generator is described at the GEN port and the latest reading shows that the GEN port is set to generator (R133 = 0).',
   'writes.reason.signal_not_used': 'The installation description uses no external signal contact or is unanswered: please describe the signal use.',
   'writes.group.battery_curve': 'Charging curve (lead / internal)',
   'writes.group.gen': 'GEN port / generator',
@@ -1953,8 +1966,8 @@ const en = {
   'writes.reason.port_role_not_described': 'The installation description does not name this role for the GEN port.',
   'writes.group.battery_setup': 'Battery parameters',
   'writes.reason.bms_curve_skipped': 'These charge-curve settings exist only with lead / internal battery control (R98 = 0).',
-  'writes.reason.bms_battery': 'The installation description names a CAN-BMS battery; the charge curve applies to lead / internal control only.',
-  'writes.reason.capacity_not_positive': 'The battery capacity (R102) is not positive.',
+  'writes.reason.bms_battery': 'The installation description names a battery with a BMS; the charge curve applies to lead / internal control only.',
+  'writes.reason.capacity_not_positive': 'The battery capacity (R102) is outside the supported range of 1 to 2000 Ah.',
   'writes.reason.grid_port_unused': 'The GRID port is unused in the installation description.',
   'error.bound_max': 'The value violates the limit set by “{companion}” (currently {companion_value}): at most {limit} is allowed.',
   'error.bound_min': 'The value violates the limit set by “{companion}” (currently {companion_value}): at least {limit} is allowed.',
@@ -1996,6 +2009,8 @@ const en = {
   'writes.result.unknown_note': 'The device did not answer clearly. Nothing was repeated and nothing was rolled back. A value read later does not show that this command set it. Check the value at the display.',
   'writes.result.limits': 'A confirmed read-back proves only the value in MCU1’s settings memory. It proves neither that MCU2 adopted the value, nor that it survives a restart, nor that other inverters follow. Check the display and the effect yourself.',
   'writes.result.drift': 'The value has changed since (now {word}). The app does not restore it by itself.',
+  'writes.status.noop': 'Unchanged (nothing written)',
+  'writes.status_help.noop': 'The value was already set; nothing was sent.',
   'writes.status.pending': 'in progress',
   'writes.status.rejected': 'Rejected',
   'writes.status.sent': 'Sent',
@@ -2018,9 +2033,11 @@ const en = {
   'writes.audit.operation': 'Setting',
   'writes.audit.change': 'Raw word',
   'writes.audit.status': 'Status',
-  'writes.reason.parallel_slave': 'In parallel operation the master distributes these settings to all units. Writing is only possible on the master.',
+  'writes.reason.parallel_slave': 'This unit is a parallel slave and the master distributes this setting to all units. Writing is only possible on the master.',
+  'writes.reason.parallel_role_unknown': 'The parallel role of this unit could not be read, so nothing is written until it is known.',
   'writes.reason.model_unknown': 'The model is not clearly known from the rated power (only 5, 6, 8, 10 or 12 kW).',
-  'writes.reason.gen_not_smart_load': 'The GEN port is not configured as Smart Load.',
+  'writes.reason.gen_not_smart_load': 'The GEN port is not set to Smart Load (R133 = 1).',
+  'writes.reason.gen_not_smart_load_or_ac': 'The GEN port is set to neither Smart Load nor AC coupling (R133 = 1 or 2).',
   'writes.reason.envelope_missing': 'The matching installation limit is missing: please enter it under “Describe the installation” (export limit, grid connection limit, generator capacity, or charger / supply line rating).',
   'writes.reason.envelope_too_low': 'The limit entered in the installation description is below the smallest value this setting accepts.',
   'writes.reason.solar_sell_mode_required': 'Solar Sell exists only with Zero Export (R142 = 1 or 2).',
@@ -2042,10 +2059,18 @@ const en = {
   'writes.reason.measurement_status_unreadable': 'The measurement status (warnings R553) cannot be read; the measurement path counts as unknown.',
   'writes.reason.measurement_fault_active': 'The “meter communication” warning (R553 bit 3) is active; the external measurement counts as faulty.',
   'writes.reason.ev_reserve_missing': 'The EV off-grid reserve is missing: please enter it under “Describe the installation”.',
-  'writes.reason.gen_source_on_grid': 'The generator input (R189) selects the GRID terminal; this setting is not established for that layout and stays locked.',
-  'writes.reason.gen_source_selector_unknown': 'The generator input setting does not identify a recognised port (R189: 0 = GEN, 1 = GRID).',
+  'writes.reason.gen_source_on_grid': 'The generator input (R189: 1 = GRID) selects the GRID terminal; this setting is not established for that layout and stays locked.',
+  'writes.reason.gen_source_selector_unknown': 'The generator input (R189: 0 = GEN, 1 = GRID) names no known port.',
   'writes.reason.peak_context_unknown': 'The peak-shaving state (R178) is unknown; the powers it arms cannot be checked.',
-  'writes.reason.peak_power_exceeds_envelope': 'The peak-shaving power ({companion}: {companion_value}) is above the limit of the installation description ({limit}); lower it first.',
+  'writes.reason.peak_power_exceeds_envelope': 'The setting “{companion}” is at {companion_value} W, which is above the highest value this setting accepts ({limit} W: the lowest of the installation description, the model limit and the setting range, rounded down to the setting step); lower it first.',
+  'writes.reason.params_missing': 'This setting is not available right now; reopen the dialog to see the exact reason.',
+  'writes.reason.no_fresh_read': 'There is no current reading of the device yet.',
+  'writes.reason.not_released': 'The setting is not released for this device.',
+  'writes.reason.unlisted': 'No further description is available for this reason; nothing is written.',
+  'writes.reason.companion_invalid_named': 'The value of the setting “{companion}” is invalid; nothing is written.',
+  'writes.reason.ev_soc_proposed_below_reserve': 'The proposed off-grid battery SOC threshold for EV charging (“{companion}”) of {companion_value} % would be below the effective floor ({limit} %: EV reserve of the installation description or battery low SOC); the setting stays unchanged.',
+  'writes.reason.export_limit_exceeded_values': 'The export limit “{companion}” is at {companion_value} W, which is above the export limit of the installation description ({limit} W).',
+  'writes.reason.ev_soc_below_reserve': 'The off-grid battery SOC threshold for EV charging (“{companion}”) is at {companion_value} %, which is below the effective floor ({limit} %: EV reserve of the installation description or battery low SOC).',
   'writes.reason.export_allowance_zero': 'The installation description states an export limit of 0 W; export is not enabled.',
   'writes.reason.measurement_path_mismatch': 'The configured measurement path (R344) does not match the described CT / meter.',
   'writes.reason.consumption_not_established': 'The command was acknowledged, but whether it was consumed cannot be established (the value is back at 1).',
@@ -2065,7 +2090,7 @@ const en = {
   'writes.reason.hardware_not_released': 'This hardware profile is not released for writing.',
   'writes.reason.no_write_transport': 'This connection cannot write.',
   'writes.reason.read_failed': 'The current value could not be read.',
-  'writes.reason.no_battery': 'The inverter is set up without a battery.',
+  'writes.reason.no_battery': 'The installation description names no battery for this inverter.',
   'writes.reason.no_bms': 'The installation description has no BMS communication.',
   'writes.afci.hint': 'AFCI module (R12): {version}. Arc fault (R558 bit 14): {fault}.',
   'writes.afci.fault.still_reported': 'is reported',
@@ -2107,15 +2132,16 @@ const en = {
   'error.companion_invalid': 'Another value of the group (“{companion}”, currently {companion_value}) is invalid. Nothing is written; please correct it on the inverter or in the cloud.',
   'error.group_order': 'The group is not strictly ascending elsewhere (“{companion}”, currently {companion_value}). Nothing is written; please correct it on the inverter or in the cloud.',
   'error.tou_order': 'The start times must ascend: the value must stay {ordering} “{companion}” (currently {companion_value}).',
-  'error.unexpected_bits': 'The register holds an invalid value (more than 0 or 1, or the placeholder 0xFFFF); nothing is written.',
+  'error.unexpected_bits': 'The current or proposed value is invalid. Either a switch has an invalid on/off value or the value is reserved (for example 0xFFFF). Nothing is written.',
   'error.no_change': 'The value is already set.',
+  'error.bound_child_min': 'The change would violate the bound of “{child}” (currently {child_value}, allowed from {limit}). That setting is not adjusted automatically.',
   'error.bound_child': 'The change would violate the bound of “{child}” (currently {child_value}, allowed up to {limit}). That setting is not adjusted automatically.',
   'error.mode_companions_invalid': 'The thresholds of the new mode cannot be checked (battery mode or a threshold is unknown or invalid).',
   'error.mode_threshold_order': 'The thresholds do not fit the new mode ({mode}): OFF {off}, ON {on}. Correct the thresholds first; the app does not change them.',
   'writes.preview.companions': 'Affected settings (shown only, not changed)',
   'error.weekday_none': 'At least one weekday must stay switched on.',
   'writes.reason.spain_mode_off': 'Only available in Spain mode (R146 bit 8).',
-  'error.no_battery': 'The inverter is set up without a battery.',
+  'error.no_battery': 'The installation description names no battery for this inverter.',
   'error.model_unknown': 'The model is not known.',
   'error.conflict': 'The value changed since the preview.',
   'error.read_failed': 'The current value could not be read.',
@@ -2150,9 +2176,36 @@ export function tOr(key, fallbackKey, params) {
 export const localName = (entry) => entry.name[state.lang] || entry.name.en;
 export const localText = (obj) => (obj ? obj[state.lang] || obj.en : '');
 
+// The setting keys and reason codes inside error parameters as the texts the page shows.
+function readableParams(raw) {
+  const p = { ...raw };
+  const ops = (state.plant && state.plant.writes && state.plant.writes.operations) || [];
+  for (const name of ['companion_value', 'child_value']) {  // an unreadable value is "not known yet"
+    if (p[name] === null) p[name] = t('value.unknown');
+  }
+  const gen = ops.find((o) => o.key === 'gen_port_usage');
+  const mode = gen && p.mode !== undefined ? (gen.options || []).find((o) => o.slug === p.mode) : undefined;
+  if (mode) p.mode = localText(mode.label);
+  for (const name of ['companion', 'child']) {
+    const op = p[name] !== undefined ? ops.find((o) => o.key === p[name]) : undefined;
+    if (op) p[name] = localText(op.name);
+  }
+  if (p.unit) {  // the values of a bound refusal with their unit (the API keeps the plain numbers)
+    for (const name of ['companion_value', 'child_value', 'limit']) {
+      if (p[name] !== undefined) p[name] = `${p[name]} ${p.unit}`;
+    }
+  }
+  if (typeof p.reason === 'string' && MESSAGES[state.lang][`writes.reason.${p.reason}`] !== undefined) {
+    p.reason = t(`writes.reason.${p.reason}`);
+  }
+  return p;
+}
+
 export function errorText(error) {
+  const raw = (error && error.params) || {};
   const key = error && error.key ? error.key : 'internal_error';
-  const params = (error && error.params) || {};
+  const params = readableParams(raw);
+  if (key === 'bound_child' && raw.direction === 'min') return t('error.bound_child_min', params);
   return MESSAGES[state.lang][`error.${key}`] !== undefined ? t(`error.${key}`, params) : t('error.unknown', { key });
 }
 

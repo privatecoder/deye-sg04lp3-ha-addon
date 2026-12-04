@@ -193,11 +193,12 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
     ),
     "battery_charge_efficiency": (
         "Wirkungsgradfaktor des internen Ladezustandsschätzers. Ein falscher Wert "
-        "verfälscht die SOC-Schätzung. Gesperrt, solange die Kapazität nicht positiv ist. "
+        "verfälscht die SOC-Schätzung. Gesperrt, solange die Kapazität nicht im "
+        "unterstützten Bereich liegt (die Sperre nennt ihn). "
         "Der Bereich ist eine Vorgabe der App, keine Firmwaregrenze.",
         "Efficiency factor of the internal state-of-charge estimator. A wrong value skews "
-        "the SOC estimate. Locked while the capacity is not positive. The range is a rule "
-        "of this app, not a firmware limit.",
+        "the SOC estimate. Locked while the capacity is outside the supported range (the "
+        "lock names it). The range is a rule of this app, not a firmware limit.",
     ),
     "grid_charge_enable": (
         "Schaltet das Laden der Batterie aus dem Netz. Die Firmware vergleicht das ganze "
@@ -213,17 +214,19 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "Schwelle des SOC-Startpfads des Grid-Signals (Trockenkontakt G-start, R140): Es "
         "startet streng unter diesem Ladezustand (10 bis 90 %); ein getrennter "
         "Niederspannungs-Fallback kann es auch bei höherem SOC starten. Einen Stopp-SOC "
-        "gibt es nicht: Auf dem gewöhnlichen Pfad wird der Ausgang mit R129 = 0 bei SOC ≥ Wert"
-        " erst nach Netz-Annahme und gesetzter Batterie-Freigabe freigegeben, nach einer "
-        "Inselabschaltung erst bei SOC über R116 und über 41 V. Ob "
+        "gibt es nicht: Auf dem gewöhnlichen Pfad wird der Ausgang bei „Generator-Laden "
+        "erlauben“ = 0 (R129) bei SOC ≥ Wert erst nach Netz-Annahme und gesetzter "
+        "Batterie-Freigabe freigegeben, nach einer Inselabschaltung erst bei SOC über dem "
+        "Neustart-SOC (R116) und über 41 V. Ob "
         "gewöhnliches Netzladen den Wert nutzt, ist nicht belegt. Wirksam nur im SOC-Modus "
         "(R111 = 1).",
         "Threshold of the SOC start path of the Grid Signal (dry contact G-start, R140): it"
         " starts strictly below this state of charge (10 to 90 %); a separate low-voltage "
         "fallback can start it at a higher SOC too. There is no stop SOC: on the ordinary path"
-        " with R129 = 0 the output is released at SOC ≥ value only once the grid is accepted"
-        " and the battery-released flag is set, after an island shutdown only with SOC above"
-        " R116 and above 41 V. Whether ordinary grid charging uses "
+        " with “Allow generator charging” = 0 (R129) the output is released at SOC ≥ value only"
+        " once the grid is accepted and the battery-released flag is set, after an island"
+        " shutdown only with SOC above the battery restart SOC (R116) and above 41 V. "
+        "Whether ordinary grid charging uses "
         "the value is not established. Effective only in SOC mode (R111 = 1).",
     ),
     "grid_charge_start_voltage": (
@@ -253,8 +256,9 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
     "generator_charge_enable": (
         "Erlaubt das Laden aus dem Generator und das externe Startverhalten, wenn die "
         "übrigen Bedingungen erfüllt sind; eine Erlaubnis, keine Zusage. EIN sperrt "
-        "zusätzlich nur die gewöhnliche SOC-Freigabe des Grid-Signals (SOC ≥ R127); "
-        "Laufzeit unter 24 h, ToU, „Batterie voll“ und gelöschte R140-Bits geben es weiter "
+        "zusätzlich nur die gewöhnliche SOC-Freigabe des Grid-Signals (SOC ≥ Netzladen ab SOC, "
+        "R127); Laufzeit unter 24 h, ToU, „Batterie voll“ und gelöschte Anforderungsbits "
+        "(R140) geben es weiter "
         "frei. Die Inselabschaltung wird erst später qualifiziert (ab 201 Durchläufen mit R129 = "
         "0, ab 600 mit R129 = 1; die Zeit ist nicht gemessen). "
         "Die App schreibt nur 0 oder 1, weil andere Werte die Inselabschaltung umgehen. In "
@@ -262,10 +266,10 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "Signalausgang.",
         "Permits charging from the generator and the external start behaviour when the "
         "other conditions hold; a permission, not a promise. ON also blocks only the "
-        "ordinary SOC release of the Grid Signal (SOC ≥ R127); run time below 24 h, ToU, "
-        "“battery full” and cleared R140 bits still release it. The island shutdown is "
-        "qualified later (from 201 passes with R129 = 0, from 600 with R129 = 1; elapsed time is "
-        "unmeasured). The app writes only 0 or 1, because "
+        "ordinary SOC release of the Grid Signal (SOC ≥ GRID charge start SOC, R127); run time "
+        "below 24 h, ToU, “battery full” and cleared request bits (R140) still release it. "
+        "The island shutdown is qualified later (from 201 passes with R129 = 0, from 600 with "
+        "R129 = 1; elapsed time is unmeasured). The app writes only 0 or 1, because "
         "other values bypass the island shutdown. Available in the app with GEN as a "
         "generator (R133 = 0) or a grid contactor on the signal output.",
     ),
@@ -410,17 +414,21 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "Grid-Signal (Netzladung anfordern, zum Beispiel über ein Schütz) oder Gen-Signal "
         "(Generator starten). Beide teilen sich denselben Ausgang; ein Quellenwechsel kann "
         "ein Schütz trotzdem lösen. Gen-Signal nur mit GEN als Generator (R133 = 0). Das "
-        "Grid-Signal startet im SOC-Pfad unter R127; auf dem gewöhnlichen Pfad mit R129 = 0 "
-        "wird es bei SOC ≥ R127 erst nach Netz-Annahme und gesetzter Batterie-Freigabe "
-        "freigegeben (nach einer Inselabschaltung: SOC über R116 und über 41 V). Einen "
+        "Grid-Signal startet im SOC-Pfad unter Netzladen ab SOC (R127); auf dem "
+        "gewöhnlichen Pfad bei „Generator-Laden erlauben“ = 0 (R129) wird es bei SOC ≥ "
+        "Netzladen ab SOC erst nach Netz-Annahme und gesetzter Batterie-Freigabe "
+        "freigegeben (nach einer Inselabschaltung: SOC über dem Neustart-SOC, R116, und "
+        "über 41 V). Einen "
         "Stopp-SOC gibt es nicht.",
         "Chooses whether the inverter outputs an external signal on its dry contact: Grid "
         "Signal (request grid charging, for example through a contactor) or Gen Signal "
         "(start a generator). Both share the same output; switching the source can still "
         "release a contactor. Gen Signal only with GEN as a generator (R133 = 0). The Grid "
-        "Signal starts on its SOC path below R127; on the ordinary path with R129 = 0 it is "
-        "released at SOC ≥ R127 only once the grid is accepted and the battery-released "
-        "flag is set (after an island shutdown: SOC above R116 and above 41 V). There is no "
+        "Signal starts on its SOC path below GRID charge start SOC (R127); on the ordinary "
+        "path with “Allow generator charging” = 0 (R129) it is released at SOC ≥ GRID "
+        "charge start SOC only once the grid is accepted and the battery-released flag is "
+        "set (after an island shutdown: SOC above the battery restart SOC, R116, and above "
+        "41 V). There is no "
         "stop SOC.",
     ),
     "signal_island_mode": (
@@ -1379,11 +1387,13 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
     ),
     "dry_contact_2": (
         "Zeigt den Softwarezustand des Grid-/Gen-Signalausgangs an CN2 Pin 1–2 (G-start, "
-        "R552 Bit 8). Die konfigurierte Anforderung zeigt dagegen die R140-Meldung. Es ist "
+        "R552 Bit 8). Die konfigurierte Anforderung zeigt dagegen der Sensor „Grid/Gen Signal "
+        "(Einstellung)“ (R140). Es ist "
         "der Softwarezustand, keine mechanische Rückmeldung des Relais und kein Beleg für "
         "Durchgang an den Klemmen oder für ein angeschlossenes Schütz.",
         "Shows the software state of the Grid / Gen Signal output on CN2 pins 1–2 (G-start,"
-        " R552 bit 8). The configured request is shown by the R140 report instead. It is "
+        " R552 bit 8). The configured request is shown by the “Grid/Gen Signal (setting)” "
+        "sensor (R140) instead. It is "
         "the software state, not mechanical feedback from the relay and no proof of "
         "continuity at the terminals or of a connected contactor.",
     ),

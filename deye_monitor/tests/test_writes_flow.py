@@ -975,7 +975,9 @@ async def test_smart_load_needs_the_gen_port_to_be_smart_load(
                 continue
             status, body = await preview(rig, "deye1", key, 50)
             assert (status, err(body)) == (409, "operation_locked"), key
-            assert body["error"]["params"]["reason"] == "gen_not_smart_load"
+            assert body["error"]["params"]["reason"] == (
+                "gen_not_smart_load" if BY_KEY[key].needs_smart_load else "gen_not_smart_load_or_ac"
+            ), key
         status, body = await preview(rig, "deye1", "grid_charge_current", 50)
         assert status == 200
         assert rig.servers["gw1"].responder.writes == []

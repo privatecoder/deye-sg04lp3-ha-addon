@@ -86,7 +86,7 @@ async def test_smart_load_still_needs_the_gen_port(
         await build_plant(rig, inverters=("deye1",), regs={"deye1": {"r133": 0}})
         table = await rows(rig)
         for key in ("smart_load_off_soc", "smart_load_on_soc"):
-            assert table[key]["reason"] == "gen_not_smart_load"
+            assert table[key]["reason"] == "gen_not_smart_load_or_ac"
         assert table["battery_shutdown_soc"]["state"] == "ready"  # not a Smart Load setting
 
 
@@ -509,7 +509,7 @@ async def test_submit_needs_the_release_and_a_plant_revision(
     ("key", "value", "change", "reason"),
     [
         ("battery_low_soc", 40, {111: 0}, "soc_mode_required"),
-        ("smart_load_off_soc", 15, {133: 0}, "gen_not_smart_load"),
+        ("smart_load_off_soc", 15, {133: 0}, "gen_not_smart_load_or_ac"),
         ("tou_slot1_power", 100, {146: 0x01FE}, "spain_mode"),
         ("tou_enable", 1, {146: 0x01FE}, "spain_mode"),
         ("tou_slot3_start", "09:00", {149: 930}, "tou_order"),  # slot 2 moved after the new value

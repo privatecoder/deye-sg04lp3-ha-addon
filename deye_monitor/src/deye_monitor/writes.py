@@ -668,11 +668,18 @@ class WriteService:
             return parallel is None
         return parallel is None or (parallel is True and role.get("master") is not True)
 
+    @staticmethod
+    def _role_detail(role: Mapping[str, Any]) -> dict[str, str]:
+        """Why a unit counts as locked by the parallel role: its role could not be read
+        (``unknown``) versus a confirmed slave (no detail)."""
+        return {"role": "unknown"} if role.get("parallel") is None else {}
+
     def _check_role(
         self, inv: InverterRuntime, words: Mapping[int, int], desc: WriteDescriptor | None = None
     ) -> None:
-        if self._slave_locked(self._role(inv, words), desc.synchronized if desc else True):
-            raise Refused(PARALLEL_SLAVE, 409)
+        role = self._role(inv, words)
+        if self._slave_locked(role, desc.synchronized if desc else True):
+            raise Refused(PARALLEL_SLAVE, 409, **self._role_detail(role))
 
     @staticmethod
     def _fingerprint(inv: InverterRuntime, words: Mapping[int, int]) -> WriteRelease:
@@ -705,10 +712,9 @@ class WriteService:
         if firmware is None or inv.seen_serial is None:
             raise Refused("inverter_not_ready", 409, reason="identifying")
         role = self._identified_role(inv)
-        if role is not None and self._slave_locked(
-            {"parallel": role[0], "master": role[1]}, BY_KEY[key].synchronized
-        ):
-            raise Refused(PARALLEL_SLAVE, 409)
+        known = None if role is None else {"parallel": role[0], "master": role[1]}
+        if known is not None and self._slave_locked(known, BY_KEY[key].synchronized):
+            raise Refused(PARALLEL_SLAVE, 409, **self._role_detail(known))
         route = inv.routes[0]
         return Binding(
             inverter_id=inverter_id,
@@ -821,7 +827,10 @@ class WriteService:
         out = []
         for d in descs:
             if self._slave_locked(role, d.synchronized):  # per descriptor: R35 ... stay writable
-                out.append(self._locked(d, PARALLEL_SLAVE))
+                row = self._locked(d, PARALLEL_SLAVE)
+                if detail := self._role_detail(role):
+                    row["reason_params"] = detail
+                out.append(row)
                 continue
             row = self._row(d, words, self._effective_cap(inv, d, words), inv)
             self._check_drift(inverter_id, d, words[d.register])
@@ -976,7 +985,11 @@ class WriteService:
         if desc.branch or desc.upper or desc.lower:
             row["range"] = self._dynamic_range(desc, words, cap)
         if desc.options:  # an option that cannot be chosen now is shown with its reason
-            row["options"] = {o.slug: self._option_lock(o, words, inv) for o in desc.options}
+            problems = {o.slug: self._option_problem(o, words, inv) for o in desc.options}
+            row["options"] = {slug: None if p is None else p[0] for slug, p in problems.items()}
+            details = {slug: p[1] for slug, p in problems.items() if p is not None and p[1]}
+            if details:  # the values behind a lock reason (setting, value, limit)
+                row["option_params"] = details
         return row
 
     @staticmethod
@@ -1021,17 +1034,31 @@ class WriteService:
         self, option: Option, words: Mapping[int, int], inv: InverterRuntime
     ) -> str | None:
         """Why one option of a select cannot be chosen right now (``None`` = it can)."""
+        problem = self._option_problem(option, words, inv)
+        return None if problem is None else problem[0]
+
+    def _option_problem(
+        self, option: Option, words: Mapping[int, int], inv: InverterRuntime
+    ) -> tuple[str, dict[str, Any]] | None:
+        """The reason an option is closed together with the values behind it (setting, value,
+        limit; only the export target carries any). One check for the row, the preview and the
+        send point."""
         if not option.writable:
-            return "option_not_writable"
+            return "option_not_writable", {}
         if option.feature is not None:
             name, wanted, reason = option.feature
             if getattr(inv.features, name) != wanted:
-                return reason
+                return reason, {}
         if option.gate is not None and not option.gate.open(words):
-            return option.gate.reason
+            return option.gate.reason, {}
+        if option.guard == "export_target":
+            problem = self._export_target_problem(inv, option.field, words)
+            if problem is None:
+                return None
+            return problem[0], {k: v for k, v in problem[1].items() if v is not None}
         if option.guard is not None:
             closed: str | None = getattr(self, f"_option_guard_{option.guard}")(inv, option, words)
-            return closed
+            return None if closed is None else (closed, {})
         return None
 
     @staticmethod
@@ -1118,11 +1145,8 @@ class WriteService:
             if not low <= field_new <= high:
                 raise Refused("value_out_of_range", low=desc.display(low), high=desc.display(high))
         chosen = desc.option_of(field_new)
-        if (
-            chosen is not None
-            and (option_lock := self._option_lock(chosen, words, inv)) is not None
-        ):
-            raise Refused("operation_locked", 409, reason=option_lock)
+        if chosen is not None and (problem := self._option_problem(chosen, words, inv)):
+            raise Refused("operation_locked", 409, reason=problem[0], **problem[1])
         if desc.chain:
             self._check_group(desc, field_new, words, cap)
         self._check_bounds(desc, field_new, words)
@@ -1159,6 +1183,7 @@ class WriteService:
                     companion=other.key,
                     companion_value=other.display(value),
                     limit=desc.display(limit),
+                    unit=desc.unit,
                 )
 
     @staticmethod
@@ -1182,6 +1207,8 @@ class WriteService:
                     child=child.key,
                     child_value=child.display(value),
                     limit=child.display(limit),
+                    unit=child.unit,
+                    direction="max" if upper else "min",
                 )
 
     # -- contextual guards (descriptor ``guards`` / ``transition`` / option ``guard``) -------------
@@ -1195,6 +1222,14 @@ class WriteService:
             if reason is not None:
                 return reason
         return None
+
+    @staticmethod
+    def _guard_peak_status(
+        inv: InverterRuntime, desc: WriteDescriptor, words: Mapping[int, int]
+    ) -> str | None:
+        """R190 / R191: the peak-shaving status word R178 is read as two bit pairs; the reserved
+        all-ones word (0xFFFF) is no status at all (it would pass a masked pair test)."""
+        return "peak_context_unknown" if words.get(178, SENTINEL) == SENTINEL else None
 
     @staticmethod
     def _guard_gen_source(
@@ -1401,7 +1436,11 @@ class WriteService:
         if limit is None:
             return "export_limit_invalid", {"companion": "export_max_power"}
         if limit > allowance:
-            return "export_limit_exceeded", {"companion": "export_max_power", "limit": allowance}
+            return "export_limit_exceeded", {
+                "companion": "export_max_power",
+                "companion_value": limit,
+                "limit": allowance,
+            }
         return None
 
     @classmethod
@@ -1441,7 +1480,9 @@ class WriteService:
         if value is None:
             return "companion_invalid", {"companion": key}
         cap = cls._effective_cap(inv, desc, words)
-        if cap is None or cap < desc.min_raw:
+        if cap is None:  # the installation limit is entered: only the model rating is missing
+            return "model_unknown", {"companion": key}
+        if cap < desc.min_raw:
             return "envelope_too_low", {"companion": key}
         if value > cap:
             return "peak_power_exceeds_envelope", {
@@ -1563,7 +1604,11 @@ class WriteService:
                 floor=max(reserve, battery),
                 reserve=reserve,
                 battery_low=battery,
-                companion="battery_low_soc",
+                proposed=1,  # companion_value is the rejected proposal, not the stored threshold
+                # the same shape as the activation refusal: the threshold, its value, its floor
+                companion="ev_offgrid_soc",
+                companion_value=field_new,
+                limit=max(reserve, battery),
             )
 
     @staticmethod
@@ -2122,7 +2167,9 @@ class WriteService:
                 and (fresh_role["parallel"], fresh_role["master"]) != bound.role
             ):
                 raise Refused(SUPERSEDED, 409)
-        if permit.context is not None and words != permit.context:
+        if permit.context is not None and any(
+            words.get(a) != v for a, v in permit.context.items() if a not in desc.volatile_registers
+        ):
             raise Refused("conflict", 409)  # the preview's reads are no longer true
         _, fresh, new = self._evaluate(inv, desc, permit.field, words)
         if permit.context is not None and new != permit.new_word:
