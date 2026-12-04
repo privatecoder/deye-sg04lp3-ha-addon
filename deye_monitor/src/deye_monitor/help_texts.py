@@ -409,7 +409,7 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "Wählt, ob der Wechselrichter über den Trockenkontakt ein externes Signal ausgibt: "
         "Grid-Signal (Netzladung anfordern, zum Beispiel über ein Schütz) oder Gen-Signal "
         "(Generator starten). Beide teilen sich denselben Ausgang; ein Quellenwechsel kann "
-        "einen Schütz trotzdem lösen. Gen-Signal nur mit GEN als Generator (R133 = 0). Das "
+        "ein Schütz trotzdem lösen. Gen-Signal nur mit GEN als Generator (R133 = 0). Das "
         "Grid-Signal startet im SOC-Pfad unter R127; auf dem gewöhnlichen Pfad mit R129 = 0 "
         "wird es bei SOC ≥ R127 erst nach Netz-Annahme und gesetzter Batterie-Freigabe "
         "freigegeben (nach einer Inselabschaltung: SOC über R116 und über 41 V). Einen "

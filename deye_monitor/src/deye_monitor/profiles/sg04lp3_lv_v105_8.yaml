@@ -6490,7 +6490,7 @@ entries:
     de: "Grid/Gen Signal (Einstellung)"
     en: "Grid/Gen Signal (setting)"
   description:
-    de: "Eingestellte Signal-Anforderung (Aus, Netz-Signal, Gen-Signal oder beide); beide Signale teilen sich einen Ausgang. Sagt nichts über den Zustand eines angeschlossenen Schützes."
+    de: "Eingestellte Signal-Anforderung (Aus, Grid-Signal, Gen-Signal oder beide); beide Signale teilen sich einen Ausgang. Sagt nichts über den Zustand eines angeschlossenen Schützes."
     en: "Configured signal request (off, Grid Signal, Gen Signal or both); both signals share one output. Says nothing about the state of a connected contactor."
   addr: 140
   mask: 3

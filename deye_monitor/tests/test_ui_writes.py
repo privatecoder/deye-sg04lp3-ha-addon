@@ -423,10 +423,10 @@ async def test_gated_settings_show_their_reason_in_the_dialog(
         await page.locator("#open-writes").click()
         dialog = page.locator("dialog")
         low = dialog.locator('article.write-row[data-operation="battery_low_soc"]')
-        await expect(low).to_contain_text("nicht im SOC-Modus (R111 muss 1 sein)")
+        await expect(low).to_contain_text("nicht auf SOC (R111 = 1)")
         await expect(low.locator("input")).to_have_count(0)
         await expect(dialog.locator('[data-operation="grid_charge_enable"]')).to_contain_text(
-            "mehr als 0 oder 1"
+            "Entweder hat ein Schalter einen ungültigen Ein-/Aus-Wert oder der Wert ist reserviert"
         )
         await expect(dialog.locator('[data-operation="tou_slot1_start"]')).to_contain_text(
             "Spanien-Modus"

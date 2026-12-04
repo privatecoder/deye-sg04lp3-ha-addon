@@ -580,7 +580,7 @@ async def test_two_answer_hints_for_a_parallel_unit_and_a_signal_output(
         await expect(gen.get_by_role("button", name="übernehmen")).to_have_count(0)
         signal = page.locator('fieldset[data-feature="external_signal_use"]')
         await expect(signal).to_contain_text(
-            "Konfigurierte Netz-/Gen-Signalanforderung: Netzschütz"
+            "Konfigurierte Grid-/Gen-Signalanforderung: Netzschütz"
         )
         await expect(signal).not_to_contain_text("Schaltet der Signalausgang")
         await signal.locator('input[value="grid_contactor"]').check()

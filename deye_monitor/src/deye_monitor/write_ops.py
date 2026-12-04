@@ -2851,8 +2851,8 @@ def _build() -> tuple[WriteDescriptor, ...]:
             name=Text("Grid Signal / Gen Signal (R140)", "Grid Signal / Gen Signal (R140)"),
             risk=Text(
                 "Grid-Signal und Gen-Signal teilen sich einen Ausgang (einen Zwischenspeicher): "
-                "ein Wechsel der Quelle kann einen angeschlossenen externen Schütz trotzdem "
-                "lösen, und die letzte Änderung auf Aus löst ihn. Es wird immer ein einziges "
+                "ein Wechsel der Quelle kann ein angeschlossenes externes Schütz trotzdem "
+                "lösen, und die letzte Änderung auf Aus löst es. Es wird immer ein einziges "
                 "Wort geschrieben (nie erst Aus, dann Ein); alle anderen Bits des Wortes bleiben "
                 "unverändert. „Beide“ (ein vorhandener Wert) wird nur angezeigt und kann nicht "
                 "gewählt werden. Gen-Signal gibt es nur, wenn der GEN-Anschluss als Generator "
