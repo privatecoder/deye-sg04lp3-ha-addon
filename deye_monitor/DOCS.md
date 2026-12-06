@@ -445,6 +445,20 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   R111 is 0 (voltage mode). The mode is read fresh every time; it is never changed by the app.
 - **Smart Load.** The four Smart Load settings also need the GEN port to be configured as Smart
   Load (R133). OFF must stay below ON (a rule of this app, not a proven firmware check).
+  Thresholds are inclusive: the output is requested at SOC (or voltage) ≥ ON and switched off
+  at ≤ OFF, after about a minute of qualification.
+- **Force Smart Load (R132).** Static analysis of firmware 1175, not measured on a plant:
+  * Force switches the output on regardless of the SOC; while it is active the OFF threshold is
+    not evaluated, so the load also runs below OFF.
+  * The firmware clears R132 itself at start and after about 4 h to 4 h 10 min (a 10-minute
+    service, cleared on the 25th). Writing 1 again while force is active does not restart it.
+  * Ending force (expiry or Off) does not switch the output off. Between OFF and ON the load
+    stays on until the OFF threshold is reached; at or below OFF it switches off within about a
+    minute.
+  * Battery shutdown (SOC below the shutdown SOC), a change of the GEN port usage (R133) or of
+    R129, loss of the run state and parallel-state changes switch it off despite force.
+  * The output state is R552 bit 3, whatever requested it; no register shows whether force is
+    active or how long it has left.
   An unused GEN socket is not isolated: in parallel plants with Smart Load, the GEN outputs of all
   members may be energised (owner reads show about 230 V on unwired slave GEN terminals).
 - **Protection thresholds.** Shutdown, low and restart SOC are checked against a fresh read of the

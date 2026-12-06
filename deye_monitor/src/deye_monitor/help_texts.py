@@ -332,15 +332,21 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "the device menu are not carried out by the app.",
     ),
     "smart_load_force": (
-        "EIN fordert den erzwungenen Smart-Load-Betrieb an; die Wirkung hängt von den "
-        "aktuellen Bedingungen ab. Die Firmware löscht den Wert beim Start und nach einem "
-        "internen Timer selbst, es gibt keinen gehaltenen Zustand und keine zugesagte "
-        "Dauer. Nur mit dem GEN-Anschluss als Smart Load (R133 = 1) und einem passenden "
-        "angeschlossenen Verbraucher.",
-        "ON requests forced Smart Load operation; the effect depends on current conditions."
-        " The firmware clears the value itself at start and after an internal timer, so "
-        "there is no held state and no promised duration. Only with the GEN port configured"
-        " as Smart Load (R133 = 1) and a matching connected load.",
+        "EIN fordert den Smart-Load-Ausgang an, auch unter der AUS-Schwelle, die während "
+        "Force nicht ausgewertet wird. Die Firmware löscht den Wert beim Start und nach etwa "
+        "4 h selbst; erneutes Einschalten startet diese Zeit nicht neu. Nach dem Ende bleibt "
+        "ein eingeschalteter Ausgang an, bis die AUS-Schwelle erreicht ist, liegt der Wert "
+        "schon darunter, schaltet er nach etwa einer Minute ab. Batterieabschaltung, ein "
+        "Wechsel der GEN-Port-Nutzung und andere Schutzpfade schalten trotz Force ab. Nur "
+        "mit dem GEN-Anschluss als Smart Load (R133 = 1) und passendem Verbraucher.",
+        "ON requests the Smart Load output, even below the OFF threshold, which is not "
+        "evaluated while force is active. The firmware clears the value itself at start and "
+        "after about 4 h; switching it on again does not restart that time. After force ends "
+        "an output that is on stays on until the OFF threshold is reached; if the value is "
+        "already below it, the output switches off after about a minute. Battery shutdown, a "
+        "change of the GEN port usage and other protection paths switch it off despite "
+        "force. Only with the GEN port configured as Smart Load (R133 = 1) and a matching "
+        "load.",
     ),
     "smart_load_on_voltage": (
         "Schwelle EIN für die Batteriespannung am GEN-Anschluss. Smart Load: EIN muss um "

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Force Smart Load: help text and documentation now describe the firmware 1175 behaviour: force overrides the OFF threshold, ends by itself after about 4 h, and an output that is on stays on after force ends until the OFF threshold is reached.
+
 ## 0.5.12 — 2026-12-04
 
 - Fixed (also present in 0.5.11): a reserved peak-shaving status word (R178 = 0xFFFF) now locks the generator and GRID peak-shaving power settings at preview and at send time (reason: unknown peak-shaving state). Before, both power edits were offered and could be confirmed. If R178 turns reserved after a Web preview, the confirmation is rejected as a conflict (a queued command is rejected with the unknown-state reason); nothing is written in either case.

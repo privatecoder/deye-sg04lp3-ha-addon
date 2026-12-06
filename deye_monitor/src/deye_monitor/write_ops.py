@@ -1451,14 +1451,16 @@ def _gen_descriptors() -> tuple[WriteDescriptor, ...]:
             max_raw=1,
             name=Text("Smart Load erzwingen (R132)", "Force Smart Load (R132)"),
             risk=Text(
-                "EIN erzwingt die Smart-Load-Funktion sofort; die Firmware setzt den Wert beim "
-                "Start und nach einem internen Zeitgeber selbst auf 0 zurück, es gibt also "
-                "keinen gehaltenen Zustand und keine zugesagte Dauer. Das ganze Register wird "
+                "EIN schaltet den Smart-Load-Ausgang ein, auch unter der AUS-Schwelle; die "
+                "Firmware setzt den Wert beim Start und nach etwa 4 h selbst auf 0 zurück. Ein "
+                "eingeschalteter Ausgang bleibt danach an, bis die AUS-Schwelle erreicht ist. "
+                "Das ganze Register wird "
                 "als 0 oder 1 geschrieben. Nur mit als Smart Load konfiguriertem GEN-Anschluss "
                 "(R133 = 1) und passend angeschlossener Last.",
-                "ON forces the Smart Load function at once; the firmware clears the value itself "
-                "at start and after an internal timer, so there is no held state and no promised "
-                "duration. The whole register is written as 0 or 1. Only with the GEN port "
+                "ON switches the Smart Load output on, even below the OFF threshold; the firmware "
+                "clears the value itself at start and after about 4 h. An output that is on then "
+                "stays on until the OFF threshold is reached. The whole register is written as 0 "
+                "or 1. Only with the GEN port "
                 "configured as Smart Load (R133 = 1) and a matching connected load.",
             ),
             source=f"{_V}; contracts-1 (R132)",
