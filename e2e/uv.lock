@@ -152,7 +152,7 @@ dev = [
 
 [[package]]
 name = "deye-monitor"
-version = "0.5.12"
+version = "0.5.13"
 source = { editable = "../deye_monitor" }
 dependencies = [
     { name = "aiohttp" },

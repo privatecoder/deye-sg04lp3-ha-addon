@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.13 — 2026-12-06
 
 - Force Smart Load: help text and documentation now describe the firmware 1175 behaviour: force overrides the OFF threshold, ends by itself after about 4 h, and an output that is on stays on after force ends until the OFF threshold is reached.
 
