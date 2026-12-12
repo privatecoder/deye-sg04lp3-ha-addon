@@ -86,6 +86,7 @@ _SINGLE: dict[int, int] = {
     260: 0xFFFF,  # maximum EV charge power
     340: 0xFFFF,  # maximum PV power sold
     347: 0xFFFF,  # external CT ratio
+    80: 0x0001,  # inverter soft on / off (the word is exactly 0 or 1; a per-unit stop latch)
     179: 0x0001,  # force off-grid (the word is exactly 0 or 1)
     181: 0xFFFF,  # AFCI enable (0 / 1) and the one-shot clear command 2 (see TRANSITIONS)
 }
@@ -124,14 +125,14 @@ WORD_SIGNATURES: dict[int, tuple[int, frozenset[int]]] = {
     259: (0x00FF, frozenset({0xDD, 0xDE, 0xED, 0xEE})),
 }
 # Words that are switches as a whole: the guard refuses any old or new word other than 0 / 1.
-WHOLE_WORD_BOOLS: frozenset[int] = frozenset({112, 129, 132, 145, 179, 237})
+WHOLE_WORD_BOOLS: frozenset[int] = frozenset({80, 112, 129, 132, 145, 179, 237})
 # Words in which 0xFFFF is the firmware's "unset" value: neither it nor a result of it may be sent.
 SENTINEL_REGISTERS: frozenset[int] = frozenset(
     {104, 140, 141, 142, 143, 178, 180, 181, 190, 191, 340, 341, 347, 237, 259, 260}
 )
 # Registers that must never be written, listed explicitly on top of "not on the whitelist".
 DENIED_REGISTERS: frozenset[int] = frozenset(
-    {22, 23, 24, 80, 81, 91, 92, 98, 111, 147, 336} | set(range(1100, 1122))
+    {22, 23, 24, 81, 91, 92, 98, 111, 147, 336} | set(range(1100, 1122))
 )
 # Registers whose masked field may only hold the listed values, before and after the write.
 # Asymmetric: the INCUMBENT may be wider (display-only states), the TARGET only these values.

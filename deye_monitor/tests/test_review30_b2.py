@@ -54,12 +54,16 @@ def test_the_new_selects_use_exact_target_domains() -> None:
 
 PER_UNIT = {
     "low_noise", "unbalanced_load", "ev_free_work", "ev_location", "ev_offgrid_soc", "ev_max_power",
+    "remote_run",
 }  # fmt: skip
 
 
 def test_every_descriptor_declares_synchronization_from_the_address_ranges() -> None:
     for d in DESCRIPTORS:
-        assert d.synchronized == (65 <= d.register <= 209 or 339 <= d.register <= 429), d.key
+        in_range = 65 <= d.register <= 209 or 339 <= d.register <= 429
+        # R80 lies inside the copied range but is a per-unit stop latch the master never copies
+        assert d.synchronized == (in_range and not d.per_unit), d.key
+        assert d.per_unit == (d.key == "remote_run")
         assert d.view()["synchronized"] is d.synchronized
     assert {d.key for d in DESCRIPTORS if not d.synchronized} == PER_UNIT
 

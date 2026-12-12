@@ -1919,7 +1919,7 @@ class WriteService:
             "role": peer.get("role"),
             "baseline_word": word,
             "baseline_word_hex": _hex(word),
-            "baseline_value": None if word is None else desc.display(desc.field_of(word)),
+            "baseline_value": desc.observed_value(word),
         }
 
     async def _peer_baselines(
@@ -2236,7 +2236,7 @@ class WriteService:
     async def _observe(self, permit: Permit, op: dict[str, Any], desc: WriteDescriptor) -> None:
         inv = self.runtime.inverters[permit.inverter_id]
         word = await self._observed_word(inv, desc.register)
-        field_seen = None if word is None else desc.field_of(word)
+        field_seen = desc.observed_field(word)
         op["target"] = {
             "word": word,
             "word_hex": _hex(word),
@@ -2284,9 +2284,9 @@ class WriteService:
                     "name": baseline["name"],
                     "serial": baseline.get("serial"),
                     "baseline_word": base,
-                    "baseline_value": None if base is None else desc.display(desc.field_of(base)),
+                    "baseline_value": desc.observed_value(base),
                     "later_word": later,
-                    "later_value": None if later is None else desc.display(desc.field_of(later)),
+                    "later_value": desc.observed_value(later),
                     "state": seen["state"],
                     "reason": seen["reason"],
                     "expected_serial": seen["expected_serial"],
@@ -2361,7 +2361,10 @@ class WriteService:
     def _peer_state(desc: WriteDescriptor, word: int | None, field_requested: int) -> str:
         if word is None:
             return "unavailable"
-        return "same" if desc.field_of(word) == field_requested else "different"
+        field = desc.observed_field(word)
+        if field is None:  # an invalid whole word is neither the same nor different
+            return "unknown"
+        return "same" if field == field_requested else "different"
 
     async def _peer_reads(
         self, op: Mapping[str, Any], desc: WriteDescriptor
@@ -2378,7 +2381,7 @@ class WriteService:
             out.append(
                 {
                     "id": peer["id"],
-                    "value": None if word is None else desc.display(desc.field_of(word)),
+                    "value": desc.observed_value(word),
                     **seen,
                 }
             )

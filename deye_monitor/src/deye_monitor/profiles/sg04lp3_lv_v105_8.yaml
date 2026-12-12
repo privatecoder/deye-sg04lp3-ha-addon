@@ -5306,7 +5306,7 @@ entries:
   source: "V105.8 registers.json inverter: R80 (TXT 667-676)"
   confidence: document_only
   default_enabled: true
-  notes: "0 = software OFF, 1 = ON; controls operation, not electrical isolation. Read only. Never write 0: software OFF triggers fault F19."
+  notes: "0 = software OFF, 1 = ON. Stops the power stage of this unit by software; no electrical isolation (auxiliary electronics and Modbus stay powered). Per unit: the master does not copy it. ON releases only this unit's software stop; an independent fault can keep it stopped. Owner's recollection of one occasion, MCU2 1175: OFF on the master of a 4-unit island parallel plant stopped the whole plant (slaves showed parallel stop F41, LOAD dead); recovery after ON on the master took a while; timing and grid state were not recorded; F19 was not reported. Static firmware analysis, unverified on the device: OFF on any parallel member can reset its peers with F41. A report for another model (SUN-12K) mentions F19, not confirmed here. This sensor only reads; the value is written by the owner-released setting remote_run."
 - key: battery_chemistry
   name:
     de: Batterietyp

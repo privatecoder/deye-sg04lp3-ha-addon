@@ -109,7 +109,16 @@ def test_corrected_helps_state_the_qualified_semantics() -> None:
         "smart_load_force": (("fordert", "requests"),),
         "battery_activation": (("nicht zugesagt", "not guaranteed"),),
         "afci_enable": (("Hardware", "hardware"), ("Lichtbogenfehler löschen", "Clear arc fault")),
-        "remote_run_enable": (("F19", "F19"), ("schreibt den Wert nicht", "does not write")),
+        "remote_run_enable": (
+            ("Parallelanlage", "parallel plant"),
+            ("Wechselrichter ein (Soft-Off)", "Inverter on (soft off)"),
+        ),
+        "remote_run": (
+            ("je Gerät", "per unit"),
+            ("nicht vom Master kopiert", "not copied by the master"),
+            ("Parallelanlage", "parallel plant"),
+            ("nichts elektrisch getrennt", "nothing is disconnected electrically"),
+        ),
         "battery_operating_basis": (
             ("0 = Spannung", "0 = voltage"),
             ("2 = keine Batterie", "2 = no battery"),

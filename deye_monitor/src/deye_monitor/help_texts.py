@@ -453,6 +453,21 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "period, assignment to physical contacts and actual overlap are unverified; there "
         "is no feedback. Earthing and protection require a verified wiring design.",
     ),
+    "remote_run": (
+        "EIN lässt dieses Gerät laufen, AUS stoppt per Software dessen Leistungsstufe; es "
+        "wird nichts elektrisch getrennt, Hilfselektronik und Modbus bleiben versorgt. Der "
+        "Wert gilt je Gerät und wird nicht vom Master kopiert. EIN hebt nur den "
+        "Software-Stopp dieses Geräts auf, ein unabhängiger Fehler kann es weiter stoppen. "
+        "Nach der Erinnerung des Eigentümers stoppte AUS am Master einmal die ganze "
+        "Parallelanlage; nach der Firmware-Analyse kann AUS an jedem Mitglied dasselbe "
+        "auslösen.",
+        "ON lets this unit run, OFF stops its power stage by software; nothing is "
+        "disconnected electrically, auxiliary electronics and Modbus stay powered. The "
+        "value is per unit and is not copied by the master. ON releases only the software "
+        "stop of this unit, an independent fault can keep it stopped. By the owner's "
+        "recollection OFF on the master once stopped the whole parallel plant; the firmware "
+        "analysis says OFF on any member can do the same.",
+    ),
     "force_off_grid": (
         "EIN erzwingt den Inselbetrieb, AUS („Auto“) lässt die normale Netzprüfung wieder "
         "zu. Solange EIN gesetzt ist, setzt die Firmware die Netzqualifizierung ständig "
@@ -1574,13 +1589,15 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
     ),
     "remote_run_enable": (
         "Konfigurierte Software-Laufanforderung (0 = AUS, 1 = EIN), getrennt vom "
-        "tatsächlichen Betriebs- oder Inselzustand. AUS kann den Ausgang stoppen, eine "
-        "parallele Insel unterbrechen und gemeldete Stoppfehler auslösen, in dokumentierten"
-        " Tests F19. Es ist keine elektrische Trennung. Diese App schreibt den Wert nicht.",
+        "tatsächlichen Betriebs- oder Inselzustand. AUS stoppt die Leistungsstufe dieses "
+        "Geräts per Software und ist keine elektrische Trennung. Nach der Erinnerung des "
+        "Eigentümers stoppte AUS am Master einmal die ganze Parallelanlage. Schreiben geht nur "
+        "über die ausdrückliche Freigabe der Einstellung „Wechselrichter ein (Soft-Off)“.",
         "Configured software run request (0 = OFF, 1 = ON), separate from the actual "
-        "running or island state. OFF can stop the output, interrupt a parallel island and "
-        "cause reported stop faults, F19 in documented tests. It is not electrical "
-        "isolation. This app does not write the value.",
+        "running or island state. OFF stops the power stage of this unit by software and "
+        "is not electrical isolation. By the owner's recollection OFF on the master once "
+        "stopped the whole parallel plant. Writing needs the explicit release of the setting "
+        "“Inverter on (soft off)”.",
     ),
     "battery_operating_basis": (
         "Der konfigurierte Batterie-Betriebsmodus (R111). Für die unterstützte Firmware "

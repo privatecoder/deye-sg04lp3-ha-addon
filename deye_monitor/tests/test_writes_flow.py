@@ -218,6 +218,7 @@ SOC_MODE_CASES: list[tuple[str, Any, int, int, int]] = [
     ("smart_load_on_soc", 70, 137, 60, 70),
     ("tou_enable", 1, 146, 0x00FE, 0x00FF),
     ("force_off_grid", 1, 179, 0, 1),
+    ("remote_run", 0, 80, 1, 0),  # soft OFF: the unit's own latch, the whole word
     ("signal_island_mode", 1, 178, 0x2AAA, 0x2BAA),  # only the pair of bits 8-9 changes
     ("mppt_scan", 1, 341, 0x0060, 0x0064),  # bits 5-6 stay
     ("bypass_fan_minimum_request", 1, 341, 0x0064, 0x0074),
@@ -382,7 +383,7 @@ async def test_every_released_operation_round_trips(
     ]
     for n, (mode, extra, described, cases) in enumerate(plants):
         async with plant_rig(tmp_path / f"m{n}", monkeypatch) as rig:
-            regs = {"r111": mode, "r178": 0x2AAA, "r179": 0, "r341": 0x0060, **extra}
+            regs = {"r111": mode, "r80": 1, "r178": 0x2AAA, "r179": 0, "r341": 0x0060, **extra}
             await build_plant(rig, inverters=("deye1",), regs={"deye1": regs})
             inv = svc_of(rig).runtime.inverters["deye1"]
             update = {

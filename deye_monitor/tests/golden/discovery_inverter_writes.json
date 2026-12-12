@@ -1536,6 +1536,29 @@
    "unit_of_measurement": "W",
    "value_template": "{{ value_json.get('pv_sale_max_power') if value_json is mapping else none }}"
   },
+  "set_remote_run": {
+   "availability": [
+    {
+     "topic": "deye/ab12cd34/status"
+    },
+    {
+     "topic": "deye/ab12cd34/deye1/availability"
+    },
+    {
+     "topic": "deye/ab12cd34/deye1/write/available/remote_run"
+    }
+   ],
+   "command_topic": "deye/ab12cd34/deye1/write/set/t1/remote_run",
+   "default_entity_id": "switch.deye_ab12cd34_deye1_set_remote_run",
+   "entity_category": "config",
+   "name": "Inverter on (soft off)",
+   "optimistic": false,
+   "platform": "switch",
+   "retain": false,
+   "state_topic": "deye/ab12cd34/deye1/write/state",
+   "unique_id": "deye_ab12cd34_deye1_set_remote_run",
+   "value_template": "{% set v = value_json.get('remote_run') if value_json is mapping else none %}{{ 'ON' if v is sameas true else 'OFF' if v is sameas false else 'None' }}"
+  },
   "set_signal_island_mode": {
    "availability": [
     {

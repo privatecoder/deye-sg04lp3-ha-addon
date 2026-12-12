@@ -1,4 +1,4 @@
-"""The write whitelist (SPEC §10): 41 reviewed descriptors and their pure encoding rules.
+"""The write whitelist (SPEC §10): 42 reviewed descriptors and their pure encoding rules.
 
 No device I/O and no state. A descriptor names ONE field of ONE register, how an engineering
 value maps onto it, the accepted range, the preconditions and the risk text shown to the owner.
@@ -237,6 +237,7 @@ class WriteDescriptor:
     requires_r111: int | None = None  # fresh R111 must equal this battery control mode
     tou: bool = False  # ToU family: fresh R146 bit 8 (Spain mode) must be clear
     whole_word_bool: bool = False  # the whole word is 0 or 1 (R130), not one bit of a mixed word
+    per_unit: bool = False  # a per-unit latch (R80): never copied by the master, even in 65-209
     # Order against other settings, evaluated with their fresh values: this value must stay
     # strictly below every key in ``below`` and strictly above every key in ``above``.
     below: tuple[str, ...] = ()
@@ -304,7 +305,10 @@ class WriteDescriptor:
     def synchronized(self) -> bool:
         """Does the parallel master copy this register to the slaves (R65-R209, R339-R429)? Only
         then is the setting master / non-parallel only; any other register is a per-unit setting
-        writable on the addressed unit (same identity, route, release and audit guards)."""
+        writable on the addressed unit (same identity, route, release and audit guards). A
+        descriptor marked ``per_unit`` is a per-unit latch inside that range (R80)."""
+        if self.per_unit:
+            return False
         return 65 <= self.register <= 209 or 339 <= self.register <= 429
 
     @property
@@ -371,6 +375,18 @@ class WriteDescriptor:
     def paired(self) -> bool:
         """A switch over a multi-bit field (``on_field`` / ``off_field`` differ from 1 / 0)."""
         return self.kind is Kind.BIT and (self.on_field, self.off_field) != (1, 0)
+
+    def observed_field(self, word: int | None) -> int | None:
+        """The field of a word READ from a device for display and comparison. A whole-word switch
+        holds exactly 0 or 1: any other word has no meaning (``None``, the raw word stays visible
+        next to it), it is neither on nor off."""
+        if word is None or (self.whole_word_bool and word not in (0, 1)):
+            return None
+        return self.field_of(word)
+
+    def observed_value(self, word: int | None) -> int | float | str | None:
+        field = self.observed_field(word)
+        return None if field is None else self.display(field)
 
     def display(self, field: int) -> int | float | str | None:
         """Engineering value of a raw field (volts as a float with two decimals, a time as
@@ -2191,6 +2207,56 @@ def _energy_pattern() -> WriteDescriptor:
     )
 
 
+def _operation_descriptors() -> list[WriteDescriptor]:
+    return [
+        WriteDescriptor(
+            key="remote_run",
+            register=80,
+            mask=0x0001,
+            shift=0,
+            kind=Kind.BIT,
+            unit="",
+            scale=1,
+            min_raw=0,
+            max_raw=1,
+            name=Text("Wechselrichter ein (Soft-Off) (R80)", "Inverter on (soft off) (R80)"),
+            risk=Text(
+                "EIN (1) lässt dieses Gerät laufen, AUS (0) stoppt per Software die "
+                "Leistungsstufe dieses Geräts. AUS trennt nichts elektrisch: Hilfselektronik "
+                "und Modbus bleiben versorgt. Das ganze Register wird als 0 oder 1 geschrieben; "
+                "steht ein anderer Wert darin, wird nicht geschrieben. Der Wert gilt je Gerät "
+                "und wird nicht vom Master kopiert. EIN hebt nur den Software-Stopp dieses "
+                "Geräts auf; ein davon unabhängiger Fehler kann es weiter gestoppt halten. "
+                "Nach der Erinnerung des Eigentümers an einen Vorfall stoppte AUS am Master "
+                "einer Parallelanlage die ganze Anlage: die Slaves zeigten „Parallel Stop“ "
+                "F41, LOAD war ohne Spannung, und nach EIN am Master dauerte die Erholung eine "
+                "Weile (Zeitpunkt und Netzzustand wurden nicht erfasst). Nach statischer "
+                "Firmware-Analyse kann AUS an jedem Mitglied die anderen so zurücksetzen. Ist "
+                "das Netz angenommen, kann LOAD trotz gestoppter Wandler über das Netzrelais "
+                "versorgt bleiben (nicht verifiziert). Der Bericht eines anderen Modells nennt "
+                "dabei den Fehler F19 (hier nicht bestätigt).",
+                "ON (1) lets this unit run, OFF (0) stops the power stage of this unit by "
+                "software. OFF isolates nothing electrically: auxiliary electronics and Modbus "
+                "stay powered. The whole register is written as 0 or 1; if it holds anything "
+                "else nothing is written. The value is per unit and is not copied by the "
+                "master. ON releases only the software stop of this unit; an independent fault "
+                "can keep it stopped. By the owner's recollection of one occasion, OFF on the "
+                "master of a parallel plant stopped the whole plant: the slaves showed "
+                "“parallel stop” F41, LOAD went dead, and recovery after ON on the master took "
+                "a while (timing and grid state were not recorded). Static firmware analysis "
+                "says OFF on any member can reset the others the same way. With the grid "
+                "accepted, LOAD may stay fed from the grid through the relay although the "
+                "converters are stopped (unverified). A report from another model mentions "
+                "fault F19 (not confirmed here).",
+            ),
+            source=f"{_V}; owner decision 2026-12-12 (R80 per-unit stop latch, MCU2 1175)",
+            group="operation",
+            whole_word_bool=True,
+            per_unit=True,
+        ),
+    ]
+
+
 def _build() -> tuple[WriteDescriptor, ...]:
     out: list[WriteDescriptor] = [
         WriteDescriptor(
@@ -2933,6 +2999,7 @@ def _build() -> tuple[WriteDescriptor, ...]:
     out.extend(_export_descriptors())
     out.extend(_r178_descriptors())
     out.extend(_ev_descriptors())
+    out.extend(_operation_descriptors())
     for n in range(1, TOU_SLOTS + 1):
         out.extend(_slot_descriptors(n))
     return tuple(out)

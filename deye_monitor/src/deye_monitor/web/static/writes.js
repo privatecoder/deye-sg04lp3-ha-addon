@@ -9,7 +9,7 @@ import { helpButton } from './common.js';
 import { h, modal, toast, busy } from './ui.js';
 import { state, canEdit, loadPlant, mutate, reloadAfterPlantChange } from './state.js';
 
-const GROUPS = ['battery', 'battery_curve', 'battery_setup', 'grid_charge', 'gen', 'smart_load', 'tou', 'island', 'signal', 'pv', 'export', 'peak_shaving', 'grid', 'engineering', 'ev'];
+const GROUPS = ['battery', 'battery_curve', 'battery_setup', 'grid_charge', 'gen', 'smart_load', 'tou', 'island', 'operation', 'signal', 'pv', 'export', 'peak_shaving', 'grid', 'engineering', 'ev'];
 const SLOT_RE = /^tou_slot(\d)_(start|power|soc|voltage|grid_charge|gen_charge|spain_gm|spain_bu|spain_ch)$/;
 
 export const writeConfig = (id) => {
@@ -200,6 +200,12 @@ function hasPerUnit(invId) {
   return catalogue().some((op) => enabled.has(op.key) && !op.synchronized);
 }
 
+// Only the settings the master copies carry the "slaves receive this value" hint.
+function hasSynchronized(invId) {
+  const enabled = new Set(writeConfig(invId).operations);
+  return catalogue().some((op) => enabled.has(op.key) && op.synchronized);
+}
+
 export function writesPanel(invId) {
   const root = h('section', { class: 'card writes-panel', 'aria-labelledby': 'writes-panel-title' });
   function paint() {
@@ -212,7 +218,7 @@ export function writesPanel(invId) {
         ? h('p', { class: 'help' }, t('writes.panel_intro', { n: cfg.operations.length }))
         : h('p', { class: 'help' }, t('writes.panel_off'), ' ', h('a', { href: '#/plant' }, t('nav.plant'))),
       active && role === 'slave' ? slaveNotice() : null,
-      active && role === 'master' ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint')) : null,
+      active && role === 'master' && hasSynchronized(invId) ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint_panel')) : null,
       h('div', { class: 'actions left' },
         h('button', { class: 'btn', id: 'open-writes', type: 'button', disabled: !active || !canEdit() || (role === 'slave' && !hasPerUnit(invId)), onClick: () => openSettingsDialog(invId) }, t('writes.panel_open'))));
   }
@@ -557,7 +563,7 @@ export function openSettingsDialog(invId) {
         h('ul', {}, p.companions.map((c) => h('li', { 'data-register': String(c.register) }, `R${c.register}: ${c.value === null || c.value === undefined ? hex(c.word) : c.value}`)))) : null,
       h('h4', {}, t('writes.preview.peers')),
       peerTable(op, p.peers, false),
-      role.parallel && role.master && p.peers.length ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint')) : null,
+      role.parallel && role.master && p.peers.length && op && op.synchronized ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint')) : null,
       h('p', { class: 'muted small write-expiry', 'aria-live': 'off' }, t('writes.preview.expires', { s: Math.max(0, Math.ceil((view.expires - Date.now()) / 1000)) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', disabled: view.busy, onClick: () => { view.preview = null; clearInterval(timer); paint(); } }, t('common.cancel')),
@@ -585,7 +591,7 @@ export function openSettingsDialog(invId) {
       h('h4', {}, t('writes.result.peers')),
       peerTable(op, r.peers || [], true, r.late_observation),
       (r.peers || []).length ? h('p', { class: 'muted small' }, t('writes.peer.late_note', { s: lateSeconds(r.late_observation) })) : null,
-      parallelRole(r.inverter) === 'master' && (r.peers || []).length ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint')) : null,
+      parallelRole(r.inverter) === 'master' && (r.peers || []).length && op && op.synchronized ? h('p', { class: 'muted small master-hint' }, t('writes.master_hint')) : null,
       h('div', { class: 'actions left' }, rereadButton(r)),
       rereadsView(op, r),
       h('p', { class: 'note' }, t('writes.result.limits')),

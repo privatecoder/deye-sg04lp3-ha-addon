@@ -88,6 +88,9 @@ class Responder:
     other_fc: list[Request] = field(default_factory=list)  # anything that is neither FC03 nor FC16
     raw: bytearray = field(default_factory=bytearray)
     frames: list[bytes] = field(default_factory=list)
+    # a device that reacts to a stored write by itself (a fault after the command, before the
+    # first read-back): called with the request once the word is stored
+    after_write: Callable[[Request], None] | None = None
 
     def new_extractor(self) -> FrameExtractor:
         return FrameExtractor(self)
@@ -103,6 +106,8 @@ class Responder:
                 and b.exception_code is None
             ):
                 self.regs[req.start] = req.value
+                if self.after_write is not None:
+                    self.after_write(req)
         elif req.fc != 3:
             self.other_fc.append(req)
         if b.silent or b.close or not unit_ok:

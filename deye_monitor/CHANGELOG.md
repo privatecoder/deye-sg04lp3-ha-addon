@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New write setting "Inverter on (soft off)" (R80, `remote_run`; DE "Wechselrichter ein (Soft-Off)"), released per inverter like the other writes and never part of a suggested set. R80 = 0 stops the power stage of that unit by software; it isolates nothing electrically (auxiliary electronics and Modbus stay powered). It is a per-unit stop latch, so it is also writable on a parallel slave. ON releases only the software stop of that unit; an independent fault can keep it stopped. The owner's recollection of one occasion (MCU2 1175): OFF on the master of a 4-unit island parallel plant stopped the whole plant ("parallel stop" F41 on the slaves, LOAD dead); after ON on the master the recovery took a while (timing and grid state were not recorded). Static firmware analysis (unverified on the device): OFF on any parallel member can reset its peers. With the grid accepted, LOAD may stay fed from the grid. A report for another model mentions F19 (not confirmed here). ON stays writable while the unit is stopped or faulted, and the state change after OFF is not a failed write. The read-only sensor "Remote run enable" stays; its note and help no longer say "never write 0". The guard allows R80 only as the whole word 0 or 1 (R81 stays denied).
+- Writes: the settings read of a fully released inverter needs one more request (20 instead of 19 at block size 125).
+
 ## 0.5.13 — 2026-12-06
 
 - Force Smart Load: help text and documentation now describe the firmware 1175 behaviour: force overrides the OFF threshold, ends by itself after about 4 h, and an output that is on stays on after force ends until the OFF threshold is reached.

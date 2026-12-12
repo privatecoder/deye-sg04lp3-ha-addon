@@ -35,7 +35,7 @@ def test_exactly_the_released_descriptors() -> None:
         108, 109, 115, 116, 117, 125, 127, 128, 130, 134, 135, 136, 137, 140, 146,
         99, 100, 101, 102, 103, 105, 106, 107, 112, 113, 114, 118, 119, 120, 126,
         121, 122, 123, 124, 129, 131, 132, 133, 104, 142, 143, 145, 190, 191, 340,
-        35, 180, 181, 347, 237, 259, 260, 141,
+        35, 80, 180, 181, 347, 237, 259, 260, 141,
         *range(148, 160), *range(160, 178), 178, 179, 341,
     }  # fmt: skip
     for d in DESCRIPTORS:
@@ -43,6 +43,7 @@ def test_exactly_the_released_descriptors() -> None:
         assert d.group in {
             "battery", "battery_curve", "battery_setup", "grid_charge", "gen", "smart_load", "tou",
             "island", "signal", "pv", "export", "peak_shaving", "grid", "engineering", "ev",
+            "operation",
         }  # fmt: skip
         assert "test" not in d.risk.en.lower() and "Test" not in d.risk.de
 
@@ -227,7 +228,7 @@ def test_full_word_descriptors_replace_the_whole_scalar() -> None:
 
 def test_excluded_registers_have_no_descriptor() -> None:
     registers = {d.register for d in DESCRIPTORS}
-    excluded = {80, 81, 91, 92, 22, 23, 24, 98, 111, 336, 147}
+    excluded = {81, 91, 92, 22, 23, 24, 98, 111, 336, 147}
     excluded |= set(range(1100, 1122))
     assert not registers & excluded
 

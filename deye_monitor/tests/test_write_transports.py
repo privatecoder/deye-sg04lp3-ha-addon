@@ -93,7 +93,7 @@ async def test_missing_or_malformed_ack_is_indeterminate_and_never_retried(
 async def test_a_guard_rejection_sends_nothing(kind: Kind) -> None:
     async with running(kind) as (server, t):
         assert isinstance(t, StreamTransport)
-        denied = WriteGrant(unit=1, register=80, mask=0xFFFF, old_word=1, new_word=2)
+        denied = WriteGrant(unit=1, register=81, mask=0xFFFF, old_word=1, new_word=2)
         with pytest.raises(WriteNotSent):
             await t.write_register(denied)
         assert bytes(server.raw) == b""

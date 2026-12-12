@@ -420,6 +420,7 @@ settings added in 0.5.0 follow below and are listed in full in SPEC 10.9. Everyt
 | | External signal (select Off / Grid Signal / Gen Signal) | R140 bits 0-1 | One word, mask `0x0003`, other bits preserved, never Off first; an incumbent “Both” is shown only; Gen Signal needs the GEN port as generator (R133 = 0); locked when the description says no external signal contact is used. The last change to Off withdraws the G-start request; whether a connected contactor drops out then depends on the wiring and equipment. The Grid Signal starts on its SOC path below R127; on the ordinary path with R129 = 0 it is released at SOC ≥ R127 only once the grid is accepted and the battery-released flag is set (after an island low-battery shutdown: SOC above R116 and voltage above 41 V). R129 = 1 blocks only that SOC release; other releases (run time below 24 h, ToU, “battery full”) apply. There is no configurable stop SOC |
 | | Signal Island Mode | R178 bits 8-9 | ON writes the pair 11, OFF the pair 10, all other bits preserved; a stored pair 00/01 or `0xFFFF` locks it. Changes the grid-dependent relay policy of the whole parallel plant (N-PE bonding needs a verified wiring design). Firmware analysis (MCU2 1175), pair 11: with DE72 = 0 the firmware asserts the two island outputs in island operation; with DE72 ≠ 0 on grid return it commands the GRID relay first and clears the two outputs after 150 counts (commanded overlap); on grid loss it asserts them again; with the pair off it clears them. Count period, GPIO-to-contact assignment and actual contact overlap are unverified, and there is no feedback. The adjacent BMS Err_Stop pair (bits 10-11) is separate |
 | PV / MPPT | MPPT multi-point scanning | R341 bit 2 | 0 or 1, all other bits (bits 5-6 in particular) preserved; `0xFFFF` is refused |
+| Operation | Inverter on (soft off) | R80 | 1 = on, 0 = software OFF; the whole register, any other stored value locks it. Per unit: written on the addressed inverter only, a parallel slave is allowed too (the master does not copy it). Never part of a suggested set; release it per inverter. Risk below |
 
 Values must be exact: a fractional or non-finite number is refused, nothing is rounded or clamped.
 
@@ -433,6 +434,20 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   transfers each time it switches. The app implements no workaround. In the firmware analysis of MCU2 1175 (pair 11) the firmware
   asserts the two island outputs in island operation (DE72 = 0); on grid return (DE72 ≠ 0) it commands the GRID relay first and clears the two island outputs after 150 counts:
   a commanded overlap; count period, GPIO-to-contact assignment and actual contact overlap unverified.
+- **Inverter on / soft off (R80).** R80 = 0 stops the power stage of this unit by software, R80 = 1 lets
+  it run. It isolates nothing electrically: auxiliary electronics and Modbus stay powered. The value is a
+  per-unit stop latch: the master's settings snapshot does not carry it to the slaves (static firmware
+  analysis of MCU2 1175, unverified on the device), so the setting is written on the addressed inverter,
+  also on a slave. ON releases only this unit's software stop; an independent fault can keep the unit
+  stopped. The owner's recollection of one occasion on MCU2 1175: OFF on the master of a 4-unit island
+  parallel plant stopped the whole plant (the slaves showed "parallel stop" F41 and LOAD went dead); after ON
+  on the master the recovery took a while; timing and grid state were not recorded; F19 was not reported. The same analysis says an
+  OFF on any parallel member can send a stop event that resets its peers with F41. With the grid accepted
+  (GRID relay closed), LOAD may stay fed from the grid through the relay although the converters are stopped
+  (unverified). A community report for a SUN-12K mentions F19 after R80 = 0 (cleared by writing 1); this is
+  not confirmed here. ON is possible while the unit is stopped or faulted: the app does not check the
+  operating state, and after an OFF the unit's state change is not treated as a failed write (only R80 is
+  read back). The read-only sensor "Remote run enable" stays. Release it only deliberately, per inverter.
 - **Model limit.** The limit of the four current settings is the app policy (5K 120 A, 6K 130 A,
   8K 185 A, 10K 210 A, 12K 240 A), selected from the rated power the inverter reports (registers
   20/21, exactly 5, 6, 8, 10 or 12 kW). For the charge and discharge current (R108/R109) the
@@ -524,21 +539,28 @@ required):
    (in the result and in the log entry) reads them once more at any time; each reading is
    appended to the audit log as a later observation - never as an attribution.
 
-**Parallel plants: only the master is written.** In a parallel system the master copies its whole
-settings block (R65-R209 and R339-R429, so all of these settings) to every slave, and a slave's own
-value is overwritten by a later master snapshot. That follows from the firmware (Codex analysis of
+**Parallel plants: copied settings are written on the master only.** In a parallel system the master copies its settings
+block (R65-R209 and R339-R429) to every slave, and a slave's own value of a copied setting is
+overwritten by a later master snapshot. R80 lies inside that range but is not part of the copying: it is
+an active per-unit stop latch, which the snapshot does not carry (static analysis, unverified on the
+device). That follows from the firmware (Codex analysis of
 MCU2 1175 and MCU1 C070) and from two field observations: R108 written on the master reached all
 slaves within about 18 s, and R130 reached all four units. Persistence across a restart is not
 proven, no delay is guaranteed (the transfer is staged), and none of this shows that the other
-settings behave the same. Therefore a **slave is locked for writing**: the dialog and the release
-show “In parallel operation the master distributes these settings to all units. Writing is only
-possible on the master.” with a link to the master, and the release checkboxes of a slave are
-disabled. The lock is decided from a fresh role read (R336) at the preview **and** at the send
+settings behave the same. Therefore a **slave is locked for writing the copied settings**: the dialog and the release
+show “In parallel operation the master distributes these settings to all units. On a slave only the
+per-unit settings (not copied by the master) can be written.” with a link to the master, and the
+release checkboxes of the copied settings of a slave are disabled. The lock is decided from a fresh role read (R336) at the preview **and** at the send
 point (`parallel_slave`, nothing is sent); an R336 read that fails is rejected as `read_failed` and a role word that does not decode locks as `parallel_slave` (nothing is sent), a single inverter or a
 plant with parallel mode off is unaffected, and the lock follows the current role. On the master
-the app says that the value is distributed to the slaves (in one owner test, R108 reached all
+the settings panel says that only the copied settings are distributed (per-unit settings such as R80 are
+not), and the preview and result of a copied setting say that its value is distributed to the slaves (in one owner test, R108 reached all
 slaves within about 18 s; no latency is guaranteed); the 30 s observation shows whether they follow. Matching values
-still do not prove synchronization.
+still do not prove synchronization. **Exception: per-unit settings.** "Inverter on (soft off)" (R80) and the
+other registers the master does not copy (for example R35, R237, the EV settings) are written on the addressed
+unit, also on a slave, and no distribution hint is shown for them. A stopped slave's own R80 is released
+and switched on that slave itself, when its identity, role and link are verified; the release box of
+those settings stays enabled on a slave, the copied ones stay disabled.
 
 **Statuses** (also in the audit log, `/data/write-audit.jsonl`): `rejected` (nothing was sent),
 `sent` (in progress), `failed` (the device answered with an exception code), `readback_confirmed`
@@ -605,15 +627,16 @@ may use the entities.
 | SOC values (R115-R117, R127, R135, R137, slot target SOC) | `number`, input box, 1 % steps (R127 10 to 90) |
 | slot discharge power (R154-R159) | `number`, input box, 1 W steps, 0 up to the rated power |
 | Smart Load voltages (R134, R136) | `number`, input box, 0.01 V steps, 38.00 to 63.00 V |
-| GRID charge enable (R130), ToU enable (R146 bit 0), slot “allow GRID charging” (R172-R177 bit 0), force off-grid (R179), Signal Island Mode (R178 bits 8-9), MPPT multi-point scanning (R341 bit 2) | `switch` |
+| GRID charge enable (R130), ToU enable (R146 bit 0), slot “allow GRID charging” (R172-R177 bit 0), force off-grid (R179), Signal Island Mode (R178 bits 8-9), MPPT multi-point scanning (R341 bit 2), inverter on / soft off (R80) | `switch` |
 | slot start times (R148-R153) | `time` (seconds are always `00`, minutes in steps of 5) |
 | the result of every command | one `event` entity per inverter, “Write result” |
 
 * **When an entity exists.** Only for released settings, only after a fresh read confirmed that
-  the release still applies (same firmware as at the release, and the inverter is a master or not
-  in a parallel system, from the role read at that moment), and only for the master of a parallel
-  system. Revoking the release, a firmware change or losing the master role removes the entity
-  (through the usual clean-up of Home Assistant entities, see below); a command to a removed entity
+  the release still applies (same firmware as at the release; a copied setting also needs the
+  inverter to be a master or not in a parallel system, from the role read at that moment). The per-unit
+  settings (R80 and the other registers the master does not copy) need no master role: a verified slave
+  also gets them. Revoking the release or a firmware change removes the entity; losing the master role
+  removes the entities of the copied settings only, the per-unit ones stay (through the usual clean-up of Home Assistant entities, see below); a command to a removed entity
   is not read, and the service refuses stale commands in any case. After a restart the entities
   stay until the first fresh read has decided; until then, and while the inverter cannot be read,
   they are *unavailable* and take no commands.

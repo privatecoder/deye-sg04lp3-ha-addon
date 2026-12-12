@@ -12,6 +12,7 @@ from deye_monitor.protocol import solarman_v5 as v5
 from deye_monitor.protocol.guard import (
     COMMAND_WORDS,
     DENIED_REGISTERS,
+    WHOLE_WORD_BOOLS,
     WRITABLE_FIELDS,
     Framing,
     GuardViolation,
@@ -224,13 +225,41 @@ def test_guard_rejects_padding_concatenation_truncation_and_bad_crc() -> None:
         guard_write_frame(bytes(meta), Framing.SOLARMAN_V5, grant=GRANT, logger_serial=LOGGER)
 
 
-@pytest.mark.parametrize("register", [0, 22, 23, 24, 80, 81, 91, 92, 98, 111, 142, 147, 178, 336])
+@pytest.mark.parametrize("register", [0, 22, 23, 24, 81, 91, 92, 98, 111, 142, 147, 178, 336])
 @pytest.mark.parametrize("extra", [0, 1])
 def test_guard_rejects_unlisted_and_denied_registers(register: int, extra: int) -> None:
     register += 0  # parametrised for readability
     frame = rtu_write(1, register, 7 + extra)
     with pytest.raises(GuardViolation):
         guard_write_frame(frame, Framing.RTU, grant=grant(register=register, new_word=7 + extra))
+
+
+def test_r80_is_writable_only_as_a_whole_word_zero_or_one_and_r81_stays_denied() -> None:
+    assert WRITABLE_FIELDS[80] == frozenset({0x0001}) and 80 not in DENIED_REGISTERS
+    assert 80 in WHOLE_WORD_BOOLS and 81 in DENIED_REGISTERS and 81 not in WRITABLE_FIELDS
+    for old, new in ((1, 0), (0, 1)):  # OFF and ON
+        assert guard_write_frame(
+            rtu_write(1, 80, new),
+            Framing.RTU,
+            grant=grant(register=80, mask=1, old_word=old, new_word=new),
+        )
+    for old, new in ((1, 2), (2, 1), (0, 3), (0xFFFF, 0), (0, 0xFFFF), (3, 1), (0x0100, 0x0101)):
+        with pytest.raises(GuardViolation):  # old and new word must be exactly 0 or 1
+            guard_write_frame(
+                rtu_write(1, 80, new),
+                Framing.RTU,
+                grant=grant(register=80, mask=1, old_word=old, new_word=new),
+            )
+    with pytest.raises(GuardViolation):  # a wider mask than bit 0 is no grant
+        guard_write_frame(
+            rtu_write(1, 80, 0),
+            Framing.RTU,
+            grant=grant(register=80, mask=0xFFFF, old_word=1, new_word=0),
+        )
+    with pytest.raises(GuardViolation):
+        guard_write_frame(
+            rtu_write(1, 81, 0), Framing.RTU, grant=grant(register=81, mask=1, new_word=0)
+        )
 
 
 def test_guard_rejects_every_deny_listed_and_every_unlisted_register() -> None:

@@ -28,6 +28,7 @@ REGS: dict[str, int] = {
     "r107": 5,
     "r108": 100,
     "r109": 60,
+    "r80": 1,  # inverter soft on (R80 = 1 running; 0 = software OFF)
     "r111": 1,  # battery control mode: SOC
     "r112": 0,
     "r113": 20,

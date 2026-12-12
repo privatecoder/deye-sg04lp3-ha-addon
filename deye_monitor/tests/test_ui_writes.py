@@ -375,7 +375,7 @@ async def test_all_settings_on_a_phone_in_english(
         await expect(release_box.locator("input[data-operation]")).to_have_count(
             len(OPERATION_KEYS)
         )
-        await expect(release_box.locator("div.write-group")).to_have_count(15)
+        await expect(release_box.locator("div.write-group")).to_have_count(16)
         await expect(
             release_box.locator('input[data-operation="tou_slot3_grid_charge"]')
         ).to_be_checked()

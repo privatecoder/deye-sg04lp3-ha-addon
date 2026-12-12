@@ -384,3 +384,63 @@ async def test_a_gen_mode_refusal_names_the_option_not_its_slug(
         await expect(banner).to_contain_text("Smart Load")
         _no_leak(await banner.inner_text())
         await s.check()
+
+
+GO = {"de-DE": "Jetzt schreiben", "en-US": "Write now"}
+
+
+async def _master_plant(rig: Any, operations: list[str]) -> None:
+    from tests.test_ui_writes import roles_known
+
+    await build_plant(rig, enable=("deye1",), operations=operations,
+                      regs={"deye1": {"r336": 0x0003}, "deye2": {"r336": 0x0001}})  # fmt: skip
+    fast(rig)
+    await roles_known(rig)
+
+
+@LANGS
+async def test_a_per_unit_setting_on_the_master_promises_no_distribution(
+    browser: Browser, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lang: str
+) -> None:
+    async with plant_ui(tmp_path, monkeypatch) as (rig, url):
+        await _master_plant(rig, ["remote_run"])
+        s, page = await _open(browser, url, lang)
+        hint = page.locator(".master-hint")
+        await expect(page.locator("#open-writes")).to_be_enabled()
+        assert await hint.count() == 0  # the panel behind the dialog: only per-unit settings
+        await _preview(page, lang, "remote_run", "0")
+        await expect(page.locator("dialog section.write-preview")).to_be_visible()
+        assert await hint.count() == 0
+        await expect(page.locator("dialog .peer-table tbody tr")).to_have_count(1)  # a peer
+        await page.locator("dialog").get_by_role("button", name=GO[lang]).click()
+        await expect(page.locator("dialog .write-result")).to_be_visible()
+        assert await hint.count() == 0
+        assert "18" not in await page.locator("dialog .write-result").inner_text()
+        assert len(fc16(rig.servers["gw1"])) == 1 and fc16(rig.servers["gw2"]) == []
+        await s.check()
+
+
+@LANGS
+async def test_a_synchronised_setting_on_the_master_still_shows_the_distribution_hint(
+    browser: Browser, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lang: str
+) -> None:
+    async with plant_ui(tmp_path, monkeypatch) as (rig, url):
+        await _master_plant(rig, ["remote_run", "battery_low_soc"])
+        s, page = await _open(browser, url, lang)
+        hint = page.locator(".master-hint")
+        panel = page.locator(".writes-panel .master-hint")  # R80 + a copied setting released
+        await expect(panel).to_have_count(1)
+        limit = "nur die kopierten Einstellungen" if lang == "de-DE" else "only the copied settings"
+        await expect(panel).to_contain_text(limit)
+        text = await panel.inner_text()
+        assert ("je Gerät" if lang == "de-DE" else "Per-unit") in text
+        assert "diesen Wert" not in text and "this value" not in text  # no selected value
+        row = _row(page, "battery_low_soc")
+        await row.locator("input[type=text]").fill("40")
+        await row.get_by_role("button", name=PREVIEW[lang]).click()
+        await expect(page.locator("dialog section.write-preview .master-hint")).to_have_count(1)
+        await page.locator("dialog").get_by_role("button", name=GO[lang]).click()
+        await expect(page.locator("dialog .write-result .master-hint")).to_have_count(1)
+        word = "Slaves" if lang == "de-DE" else "slaves"
+        await expect(hint.last).to_contain_text(word)
+        await s.check()
