@@ -197,3 +197,95 @@ async def test_an_invalid_peer_word_is_shown_raw_and_unknown_and_never_compared(
         assert (
             rig.servers["gw2"].responder.regs[80] == 2 and rig.servers["gw2"].responder.writes == []
         )
+
+
+def test_public_r80_and_distribution_texts_cite_no_owner_plant() -> None:
+    """Task 76: risk, help, profile note, hints and docs state the technical fact generically."""
+    import re
+    from pathlib import Path
+
+    from deye_monitor.help_texts import WRITE_HELP, sensor_help
+
+    root = Path(__file__).parents[1]
+    banned = re.compile(
+        r"owner'?s? (test|recollection|field)|recollection|Erinnerung|Test des Eigent|"
+        r"Eigentümers (an|stoppte)|4-unit|all four units|18 s\b|etwa 18",
+        re.IGNORECASE,
+    )
+    risk = BY_KEY["remote_run"].risk
+    texts = [
+        risk.de,
+        risk.en,
+        *WRITE_HELP["remote_run"],
+        *(sensor_help("remote_run_enable") or {}).values(),
+    ]
+    yaml = (root / "src/deye_monitor/profiles/sg04lp3_lv_v105_8.yaml").read_text(encoding="utf-8")
+    note = yaml.split("- key: remote_run_enable", 1)[1].split("\n- key:", 1)[0]
+    i18n = (root / "src/deye_monitor/web/static/i18n.js").read_text(encoding="utf-8")
+    hints = [ln for ln in i18n.splitlines() if "writes.master_hint" in ln]
+    assert len(hints) == 4
+    for text in (*texts, note, *hints):
+        assert not banned.search(text), banned.search(text)
+    for doc in ("DOCS.md", "../docs/SPEC.md", "../docs/FIRST-WRITE-RUNBOOK.md"):
+        assert not banned.search((root / doc).read_text(encoding="utf-8")), doc
+    for en in (risk.en, WRITE_HELP["remote_run"][1]):  # the qualifications stay
+        assert "parallel plant" in en and "stop" in en
+    assert "F41" in risk.de and "F19" in risk.de and "nicht verifiziert" in risk.de
+    assert "unverified" in risk.en and "another model" in risk.en
+
+
+def test_sensor_help_profile_notes_and_docs_tell_no_installation_story() -> None:
+    """Task 76b: no "one installation", "observed parallel installation" or logger / gateway /
+    live-sample accounts; the technical qualification stays (conditions, unresolved cause)."""
+    import re
+    from pathlib import Path
+
+    from deye_monitor.help_texts import SENSOR_HELP
+
+    root = Path(__file__).parents[1]
+    story = re.compile(
+        r"one installation|observed parallel|beobachteten Parallel|an einer Anlage|Waveshare|"
+        r"live SUN|\(live|Live,|live code|observed raw|unwired slave|230 V on|"
+        r"1 s observation was",
+        re.IGNORECASE,
+    )
+    for key in ("bms_power_derived", "bms_temperature", "battery_temperature"):
+        for text in SENSOR_HELP[key]:
+            assert not story.search(text), (key, story.search(text))
+    assert "Meldet das BMS" in SENSOR_HELP["bms_power_derived"][0]
+    assert "If the BMS reports" in SENSOR_HELP["bms_power_derived"][1]
+    bms, inverter = SENSOR_HELP["bms_temperature"], SENSOR_HELP["battery_temperature"]
+
+    for text in bms:  # R217: raw 0 is no data, no unresolved cause, no -82 degC claim
+        assert "ungeklärt" not in text and "unresolved" not in text and "82" not in text
+    assert "no data" in bms[1] and "keine Daten" in bms[0]
+    assert "whole BMS block zero on a verified slave" in bms[1] and "single raw word" in bms[1]
+    assert "nur dort" in inverter[0] and "0 °C" in inverter[1]  # the offset condition
+    for text, unresolved in zip(inverter, ("ungeklärt", "unresolved"), strict=True):
+        assert "R586" in text and "\u221282 °C" in text and unresolved in text
+        assert text.index("\u221282 °C") < text.index(
+            unresolved
+        )  # the qualifier follows the -82 only
+        assert "R217" not in text
+    yaml = (root / "src/deye_monitor/profiles/sg04lp3_lv_v105_8.yaml").read_text(encoding="utf-8")
+    notes = [ln for ln in yaml.splitlines() if ln.lstrip().startswith(("notes:", "\\ offset"))]
+    for ln in notes:
+        assert not story.search(ln), (ln[:80], story.search(ln))
+    assert "0x1175 (raw-1000)/10" in yaml and "undefined" in yaml  # the technical facts stay
+    for doc in ("DOCS.md", "../docs/SPEC.md"):
+        assert not story.search((root / doc).read_text(encoding="utf-8")), doc
+
+
+def test_the_r80_profile_note_and_spec_say_load_can_lose_supply_with_the_bypass_unverified() -> (
+    None
+):
+    root = Path(__file__).parents[1]
+    yaml = (root / "src/deye_monitor/profiles/sg04lp3_lv_v105_8.yaml").read_text(encoding="utf-8")
+    note = yaml.split("- key: remote_run_enable", 1)[1].split("\n- key:", 1)[0]
+    spec = (root.parent / "docs/SPEC.md").read_text(encoding="utf-8")
+    r80 = spec.split("**R80 inverter soft on/off released", 1)[1].split("\n- **", 1)[0]
+    for text in (note, r80):
+        assert "LOAD can lose supply" in text, text[:60]
+        # the accepted-grid bypass and its unverified status stand together in one clause
+        assert "with the grid accepted LOAD may stay fed through the relay, unverified" in text
+        assert "goes dead" not in text

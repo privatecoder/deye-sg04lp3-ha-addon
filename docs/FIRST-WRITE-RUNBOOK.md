@@ -31,8 +31,8 @@ master, which are slaves, whether a GRID charge or a Smart Load circuit is in us
   snapshot. The app therefore **writes only a parallel master (or a single inverter)**: a slave is
   locked (“In parallel operation the master distributes these settings to all units. Writing is
   only possible on the master.”), decided from a fresh role read at the preview and again at the
-  send point. Owner field observation: R108 written on the master reached all slaves within about
-  18 s, and R130 reached all four units; this is not proven for the other settings, for slave
+  send point. Field observations show copied values reaching the slaves after a delay of
+  seconds; this is not proven for the other settings, for slave
   writes, or across a restart. The app observes the other inverters (same / different /
   unavailable) after 1 s and again after 30 s, and you can read them again at any time; matching
   values prove nothing about synchronisation.

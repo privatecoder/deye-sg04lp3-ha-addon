@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.15 — 2026-12-12
+
+- Texts: the R80 soft-off texts, the master-distribution hints, DOCS and the specification are worded generically; they no longer describe individual installations or tests. With the grid accepted, LOAD may stay fed through the relay (unverified), so a stopped plant "can lose" LOAD supply rather than certainly does.
+- Battery temperature help: the BMS temperature (R217) shows "no data" only when the whole BMS block of a verified slave reads zero (a single raw 0 decodes to −100 °C and proves nothing); the inverter channel (R586) reads raw 0 as "not available" only where the firmware's −1000 offset applies, and the cause of a −82 °C reading there is unresolved.
+
 ## 0.5.14 — 2026-12-12
 
 - New write setting "Inverter on (soft off)" (R80, `remote_run`; DE "Wechselrichter ein (Soft-Off)"), released per inverter like the other writes and never part of a suggested set. R80 = 0 stops the power stage of that unit by software; it isolates nothing electrically (auxiliary electronics and Modbus stay powered). It is a per-unit stop latch, so it is also writable on a parallel slave. ON releases only the software stop of that unit; an independent fault can keep it stopped. In a parallel plant, OFF on one member can stop the whole plant (the others report "parallel stop" F41, LOAD goes dead), and recovery after ON can take a while. With the grid accepted, LOAD may stay fed from the grid. A report for another model mentions F19 (not confirmed here). ON stays writable while the unit is stopped or faulted, and the state change after OFF is not a failed write. The read-only sensor "Remote run enable" stays; its note and help no longer say "never write 0". The guard allows R80 only as the whole word 0 or 1 (R81 stays denied).

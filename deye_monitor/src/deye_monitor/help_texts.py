@@ -458,15 +458,15 @@ WRITE_HELP: Final[dict[str, tuple[str, str]]] = {
         "wird nichts elektrisch getrennt, Hilfselektronik und Modbus bleiben versorgt. Der "
         "Wert gilt je Gerät und wird nicht vom Master kopiert. EIN hebt nur den "
         "Software-Stopp dieses Geräts auf, ein unabhängiger Fehler kann es weiter stoppen. "
-        "Nach der Erinnerung des Eigentümers stoppte AUS am Master einmal die ganze "
-        "Parallelanlage; nach der Firmware-Analyse kann AUS an jedem Mitglied dasselbe "
-        "auslösen.",
+        "In einer Parallelanlage kann AUS an einem Mitglied die ganze Anlage stoppen; "
+        "die Erholung nach EIN kann dauern. Nach der Firmware-Analyse kann AUS an jedem "
+        "Mitglied dasselbe auslösen.",
         "ON lets this unit run, OFF stops its power stage by software; nothing is "
         "disconnected electrically, auxiliary electronics and Modbus stay powered. The "
         "value is per unit and is not copied by the master. ON releases only the software "
-        "stop of this unit, an independent fault can keep it stopped. By the owner's "
-        "recollection OFF on the master once stopped the whole parallel plant; the firmware "
-        "analysis says OFF on any member can do the same.",
+        "stop of this unit, an independent fault can keep it stopped. In a parallel plant "
+        "OFF on one member can stop the whole plant, and recovery after ON can take a "
+        "while; the firmware analysis says OFF on any member can do the same.",
     ),
     "force_off_grid": (
         "EIN erzwingt den Inselbetrieb, AUS („Auto“) lässt die normale Netzprüfung wieder "
@@ -1495,13 +1495,13 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
     ),
     "bms_power_derived": (
         "BMS-Batterieleistung als negiertes Produkt aus gemeldeter BMS-Spannung und "
-        "vorzeichenbehaftetem BMS-Strom. An einer Anlage war der BMS-Strom beim Laden "
-        "positiv; die Negation macht die Leistung dann beim Laden negativ (50 V × +10 A "
+        "vorzeichenbehaftetem BMS-Strom. Meldet das BMS den Strom beim Laden positiv, "
+        "macht die Negation die Leistung beim Laden negativ (50 V × +10 A "
         "ergibt −500 W) und beim Entladen positiv. Die physikalische Richtung hängt von "
         "Installation, Protokoll und Kalibrierung ab.",
         "BMS battery power as the negated product of the reported BMS voltage and the "
-        "signed BMS current. On one installation the BMS current was positive while "
-        "charging; the negation then makes the power negative while charging (50 V × +10 A "
+        "signed BMS current. If the BMS reports the current as positive while "
+        "charging, the negation makes the power negative while charging (50 V × +10 A "
         "gives −500 W) and positive while discharging. The physical direction depends on "
         "installation, protocol and calibration.",
     ),
@@ -1590,13 +1590,13 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
     "remote_run_enable": (
         "Konfigurierte Software-Laufanforderung (0 = AUS, 1 = EIN), getrennt vom "
         "tatsächlichen Betriebs- oder Inselzustand. AUS stoppt die Leistungsstufe dieses "
-        "Geräts per Software und ist keine elektrische Trennung. Nach der Erinnerung des "
-        "Eigentümers stoppte AUS am Master einmal die ganze Parallelanlage. Schreiben geht nur "
+        "Geräts per Software und ist keine elektrische Trennung. In einer Parallelanlage "
+        "kann AUS an einem Mitglied die ganze Anlage stoppen. Schreiben geht nur "
         "über die ausdrückliche Freigabe der Einstellung „Wechselrichter ein (Soft-Off)“.",
         "Configured software run request (0 = OFF, 1 = ON), separate from the actual "
         "running or island state. OFF stops the power stage of this unit by software and "
-        "is not electrical isolation. By the owner's recollection OFF on the master once "
-        "stopped the whole parallel plant. Writing needs the explicit release of the setting "
+        "is not electrical isolation. In a parallel plant OFF on one member can stop the "
+        "whole plant. Writing needs the explicit release of the setting "
         "“Inverter on (soft off)”.",
     ),
     "battery_operating_basis": (
@@ -1657,24 +1657,29 @@ SENSOR_HELP: Final[dict[str, tuple[str, str]]] = {
         "report.",
     ),
     "bms_temperature": (
-        "Batterietemperatur, soweit verfügbar. Die App zeigt sie nur unter bestimmten "
-        "Bedingungen; an einer beobachteten Parallelanlage lieferten Slaves ohne BMS Werte "
-        "wie −100 °C. Die genaue Ursache von −82 °C ist ungeklärt. Daraus folgt weder, dass"
-        " jeder Slave ungültige Werte liefert, noch dass jede Einzelanlage gültige hat.",
-        "Battery temperature, where available. The app shows it only under certain "
-        "conditions; on one observed parallel installation slaves without a BMS gave values"
-        " such as −100 °C. The exact cause of −82 °C is unresolved. It does not follow that"
-        " every slave reports invalid values or that every standalone reading is valid.",
+        "Batterietemperatur aus dem BMS-Block (R217), soweit verfügbar. Die App zeigt sie "
+        "nur unter bestimmten Bedingungen. Ein einzelnes Rohwort 0 ergibt rechnerisch "
+        "−100 °C und beweist für sich nichts; „keine Daten“ gilt erst, wenn die App den "
+        "ganzen BMS-Block eines geprüften Slaves als null gefunden hat, dann sind diese "
+        "Einträge inaktiv. Daraus folgt weder, dass jeder Slave ungültige Werte liefert, "
+        "noch dass jede Einzelanlage gültige hat.",
+        "Battery temperature from the BMS block (R217), where available. The app shows it "
+        "only under certain conditions. A single raw word of 0 decodes to −100 °C and "
+        "proves nothing by itself; “no data” applies only when the app has found the whole "
+        "BMS block zero on a verified slave, and those entries are then inactive. It does "
+        "not follow that every slave reports invalid values or that every standalone "
+        "reading is valid.",
     ),
     "battery_temperature": (
-        "Batterietemperatur, soweit verfügbar. Die App zeigt sie nur unter bestimmten "
-        "Bedingungen; an einer beobachteten Parallelanlage lieferten Slaves ohne BMS Werte "
-        "wie −100 °C. Die genaue Ursache von −82 °C ist ungeklärt. Daraus folgt weder, dass"
-        " jeder Slave ungültige Werte liefert, noch dass jede Einzelanlage gültige hat.",
-        "Battery temperature, where available. The app shows it only under certain "
-        "conditions; on one observed parallel installation slaves without a BMS gave values"
-        " such as −100 °C. The exact cause of −82 °C is unresolved. It does not follow that"
-        " every slave reports invalid values or that every standalone reading is valid.",
+        "Batterietemperatur des Wechselrichter-Kanals (R586), soweit verfügbar. Die App "
+        "zeigt sie nur unter bestimmten Bedingungen. Rohwert 0 bedeutet „nicht verfügbar“ "
+        "nur dort, wo der Firmware-Offset von −1000 gilt (zum Beispiel 0x1175); ohne diesen "
+        "Offset liest er sich als 0 °C. Die Ursache einer Anzeige von −82 °C an diesem "
+        "Kanal ist ungeklärt.",
+        "Battery temperature of the inverter channel (R586), where available. The app shows "
+        "it only under certain conditions. A raw value of 0 means “not available” only where "
+        "the firmware’s −1000 offset applies (for example 0x1175); without that offset it "
+        "reads 0 °C. The cause of a reading of −82 °C on this channel is unresolved.",
     ),
     "parallel_balancing_stop_soc_raw": (
         "Dokumentiert als Ladezustandswort für das Ende des Ausgleichs im Inselbetrieb; "

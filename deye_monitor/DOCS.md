@@ -334,7 +334,7 @@ running; a shutdown also interrupts a waiting restart.
 
 The SG04LP3 energy counters (R514 and up) are counted in **0.1 kWh** steps. Firmware analysis
 supports this for MCU2 1151 and 1175 (producer chain) and found no R65 resolution selector in a
-bounded search; for 1185 only the exports were checked. `energy_resolution: auto` is the owner's
+bounded search; for 1185 only the exports were checked. `energy_resolution: auto` is the
 profile policy: the profile default, 0.1 kWh, on every firmware; no register selects 1 kWh and
 nothing holds the energy values back. Set "Energy resolution" in the inverter's connection settings to **1 kWh** only if a
 counter really counts in whole kWh (compare the daily energy with the inverter display); an explicit
@@ -425,7 +425,7 @@ settings added in 0.5.0 follow below and are listed in full in SPEC 10.9. Everyt
 Values must be exact: a fractional or non-finite number is refused, nothing is rounded or clamped.
 
 - **Signal Island Mode and N–PE transfers.** Signal Island Mode selects the inverter's island N–PE bonding
-  policy; its readback is not contact feedback, and no register reports the bond. Owner measurements on a
+  policy; its readback is not contact feedback, and no register reports the bond. Measurements reported on a
   SUN-12K-SG04LP3 with MAIN 2005-1128-1807 / HMI 1001-C031 show LOAD N losing its earth reference for up to a few
   hundred milliseconds when the grid returns, with RCD trips reported
   ([Akkudoktor thread](https://akkudoktor.net/t/ansteuerung-pe-n-relay-fehlerhaft-sun-12k-sg04lp3-eu-sun-30k-sg01hp3-eu-am2/29040)).
@@ -439,10 +439,9 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   per-unit stop latch: the master's settings snapshot does not carry it to the slaves (static firmware
   analysis of MCU2 1175, unverified on the device), so the setting is written on the addressed inverter,
   also on a slave. ON releases only this unit's software stop; an independent fault can keep the unit
-  stopped. The owner's recollection of one occasion on MCU2 1175: OFF on the master of a 4-unit island
-  parallel plant stopped the whole plant (the slaves showed "parallel stop" F41 and LOAD went dead); after ON
-  on the master the recovery took a while; timing and grid state were not recorded; F19 was not reported. The same analysis says an
-  OFF on any parallel member can send a stop event that resets its peers with F41. With the grid accepted
+  stopped. In a parallel plant, OFF on one member can stop the whole plant (the others report
+  "parallel stop" F41 and LOAD can lose supply); recovery after ON can take a while. Static firmware analysis
+  (MCU2 1175) says an OFF on any parallel member can send a stop event that resets its peers with F41. With the grid accepted
   (GRID relay closed), LOAD may stay fed from the grid through the relay although the converters are stopped
   (unverified). A community report for a SUN-12K mentions F19 after R80 = 0 (cleared by writing 1); this is
   not confirmed here. ON is possible while the unit is stopped or faulted: the app does not check the
@@ -475,7 +474,7 @@ Values must be exact: a fractional or non-finite number is refused, nothing is r
   * The output state is R552 bit 3, whatever requested it; no register shows whether force is
     active or how long it has left.
   An unused GEN socket is not isolated: in parallel plants with Smart Load, the GEN outputs of all
-  members may be energised (owner reads show about 230 V on unwired slave GEN terminals).
+  members may be energised.
 - **Protection thresholds.** Shutdown, low and restart SOC are checked against a fresh read of the
   other two: shutdown < low < restart. The app does not claim a safe minimum; the limits come from
   the commissioning of your battery. The current values are not a specification.
@@ -543,9 +542,9 @@ required):
 block (R65-R209 and R339-R429) to every slave, and a slave's own value of a copied setting is
 overwritten by a later master snapshot. R80 lies inside that range but is not part of the copying: it is
 an active per-unit stop latch, which the snapshot does not carry (static analysis, unverified on the
-device). That follows from the firmware (Codex analysis of
-MCU2 1175 and MCU1 C070) and from two field observations: R108 written on the master reached all
-slaves within about 18 s, and R130 reached all four units. Persistence across a restart is not
+device). That follows from the firmware (analysis of
+MCU2 1175 and MCU1 C070) and from field observations that copied values reach the slaves after a
+delay of seconds. Persistence across a restart is not
 proven, no delay is guaranteed (the transfer is staged), and none of this shows that the other
 settings behave the same. Therefore a **slave is locked for writing the copied settings**: the dialog and the release
 show “In parallel operation the master distributes these settings to all units. On a slave only the
@@ -554,8 +553,8 @@ release checkboxes of the copied settings of a slave are disabled. The lock is d
 point (`parallel_slave`, nothing is sent); an R336 read that fails is rejected as `read_failed` and a role word that does not decode locks as `parallel_slave` (nothing is sent), a single inverter or a
 plant with parallel mode off is unaffected, and the lock follows the current role. On the master
 the settings panel says that only the copied settings are distributed (per-unit settings such as R80 are
-not), and the preview and result of a copied setting say that its value is distributed to the slaves (in one owner test, R108 reached all
-slaves within about 18 s; no latency is guaranteed); the 30 s observation shows whether they follow. Matching values
+not), and the preview and result of a copied setting say that its value is distributed to the slaves (the slaves take over copied settings after a
+delay, typically seconds; no latency is guaranteed); the 30 s observation shows whether they follow. Matching values
 still do not prove synchronization. **Exception: per-unit settings.** "Inverter on (soft off)" (R80) and the
 other registers the master does not copy (for example R35, R237, the EV settings) are written on the addressed
 unit, also on a slave, and no distribution hint is shown for them. A stopped slave's own R80 is released

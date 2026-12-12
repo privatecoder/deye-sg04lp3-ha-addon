@@ -69,7 +69,7 @@ CURRENT_CAP_SOURCE: Final = (
 )
 
 OBSERVE_DELAY_S: Final = 1.0
-LATE_OBSERVE_DELAY_S: Final = 30.0  # second, later peer observation (owner field: ~18 s)
+LATE_OBSERVE_DELAY_S: Final = 30.0  # second, later peer observation (field observation: ~18 s)
 PACING_S: Final = 5.0
 PERMIT_S: Final = 30.0
 
@@ -2227,10 +2227,9 @@ def _operation_descriptors() -> list[WriteDescriptor]:
                 "steht ein anderer Wert darin, wird nicht geschrieben. Der Wert gilt je Gerät "
                 "und wird nicht vom Master kopiert. EIN hebt nur den Software-Stopp dieses "
                 "Geräts auf; ein davon unabhängiger Fehler kann es weiter gestoppt halten. "
-                "Nach der Erinnerung des Eigentümers an einen Vorfall stoppte AUS am Master "
-                "einer Parallelanlage die ganze Anlage: die Slaves zeigten „Parallel Stop“ "
-                "F41, LOAD war ohne Spannung, und nach EIN am Master dauerte die Erholung eine "
-                "Weile (Zeitpunkt und Netzzustand wurden nicht erfasst). Nach statischer "
+                "In einer Parallelanlage kann AUS an einem Mitglied die ganze Anlage stoppen "
+                "(die anderen können „Parallel Stop“ F41 melden, LOAD kann die Versorgung "
+                "verlieren); die Erholung nach EIN kann eine Weile dauern. Nach statischer "
                 "Firmware-Analyse kann AUS an jedem Mitglied die anderen so zurücksetzen. Ist "
                 "das Netz angenommen, kann LOAD trotz gestoppter Wandler über das Netzrelais "
                 "versorgt bleiben (nicht verifiziert). Der Bericht eines anderen Modells nennt "
@@ -2240,10 +2239,9 @@ def _operation_descriptors() -> list[WriteDescriptor]:
                 "stay powered. The whole register is written as 0 or 1; if it holds anything "
                 "else nothing is written. The value is per unit and is not copied by the "
                 "master. ON releases only the software stop of this unit; an independent fault "
-                "can keep it stopped. By the owner's recollection of one occasion, OFF on the "
-                "master of a parallel plant stopped the whole plant: the slaves showed "
-                "“parallel stop” F41, LOAD went dead, and recovery after ON on the master took "
-                "a while (timing and grid state were not recorded). Static firmware analysis "
+                "can keep it stopped. In a parallel plant, OFF on one member can stop the whole "
+                "plant (the others can report “parallel stop” F41, LOAD can lose supply); "
+                "recovery after ON can take a while. Static firmware analysis "
                 "says OFF on any member can reset the others the same way. With the grid "
                 "accepted, LOAD may stay fed from the grid through the relay although the "
                 "converters are stopped (unverified). A report from another model mentions "

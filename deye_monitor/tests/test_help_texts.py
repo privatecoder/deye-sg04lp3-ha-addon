@@ -97,8 +97,30 @@ def test_corrected_helps_state_the_qualified_semantics() -> None:
         "bms_charge_current_limit": (("0 A", "0 A"), ("nicht aktualisiert", "not refreshed")),
         "bms_charge_voltage": (("R210", "R210"), ("Hundertstelvolt", "centivolts")),
         "bms_discharge_voltage": (("R211", "R211"), ("Protokoll", "protocol")),
-        "bms_temperature": (("82 °C", "82 °C"), ("ungeklärt", "unresolved")),
-        "battery_temperature": (("beobachteten", "observed"),),
+        # R217: one zero word proves nothing; "no data" only for a whole zero BMS block of a
+        # verified slave (those entries are then inactive); no unresolved-cause claim here
+        "bms_temperature": (
+            ("R217", "R217"),
+            ("Ein einzelnes Rohwort 0", "A single raw word of 0"),
+            ("beweist für sich nichts", "proves nothing by itself"),
+            ("ganzen BMS-Block", "whole BMS block"),
+            ("geprüften Slaves", "verified slave"),
+            ("inaktiv", "inactive"),
+        ),
+        # R586: raw 0 is "not available" only with the firmware's -1000 offset (0x1175); without
+        # it raw 0 reads 0 °C; only the -82 °C reading of this channel is unresolved
+        "battery_temperature": (
+            ("R586", "R586"),
+            ("nicht verfügbar", "not available"),
+            (
+                "nur dort, wo der Firmware-Offset von \u22121000 gilt",
+                "only where the firmware\u2019s \u22121000 offset applies",
+            ),
+            ("0x1175", "0x1175"),
+            ("liest er sich als 0 °C", "reads 0 °C"),
+            ("\u221282 °C", "\u221282 °C"),
+            ("ungeklärt", "unresolved"),
+        ),
         "bms_power_derived": (
             ("negiertes Produkt", "negated product"),
             ("500 W", "500 W"),

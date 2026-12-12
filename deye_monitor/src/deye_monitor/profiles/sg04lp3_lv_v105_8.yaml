@@ -126,7 +126,7 @@ entries:
   source: "V105.8 registers.json inverter: R0 (TXT 169-184)"
   confidence: document_only
   default_enabled: true
-  notes: "0x0500 (V105.8) and 0x0005 (V104.2 of 22.12.2022, p. 4, documents 0X0005 = Three phase LV Hybrid explicitly; live SUN-10K, FW 0x1175: logger and Waveshare Modbus TCP-RTU gateway both return 0x0005; kellerza/sunsynk identity.py DEVICE_TYPES lists both) mark the three-phase low-voltage family only; it does not identify SG04 vs other LV generations and says
+  notes: "0x0500 (V105.8) and 0x0005 (V104.2 of 22.12.2022, p. 4, documents 0X0005 = Three phase LV Hybrid explicitly; kellerza/sunsynk identity.py DEVICE_TYPES lists both) mark the three-phase low-voltage family only; it does not identify SG04 vs other LV generations and says
     nothing about power or MPPT count."
 - key: id_device_type
   name:
@@ -621,7 +621,7 @@ entries:
   source: "V105.8 registers.json inverter: R24 (TXT 349-358)"
   confidence: document_only
   default_enabled: false
-  notes: "Code for the number of battery inputs; says nothing about whether a battery is connected. Every code other than 0/1/2 is undefined (V105.8 range [0,4], live code 5): not reported (no conflict, no own entity), the profile value applies. In V100.0 R24 was empty, R25-R29 were 'reserve SN byte' and R23 was the grid voltage class; R23-R34 were reassigned with V104.2. Live, FW 0x1175 returns R24=5 through logger and Waveshare gateway alike, so the value comes from the inverter; the firmware copies R22/R24 from internal sources (Codex), producer unproven. Undefined values carry no statement."
+  notes: "Code for the number of battery inputs; says nothing about whether a battery is connected. Every code other than 0/1/2 is undefined (V105.8 range [0,4]): not reported (no conflict, no own entity), the profile value applies. In V100.0 R24 was empty, R25-R29 were 'reserve SN byte' and R23 was the grid voltage class; R23-R34 were reassigned with V104.2. Firmware 0x1175 can report a code outside this range (such as 5); the firmware copies R22/R24 from internal sources (firmware analysis), producer unproven. Undefined values carry no statement."
 - key: id_battery_input_code
   name:
     de: Batterieeingangs-Code (intern)
@@ -1623,7 +1623,7 @@ entries:
   confidence: firmware_dependent_offset_1151_code_1175_live
   default_enabled: false
   notes: "Raw 0 with an applied offset (-1000) means not available (parallel slaves report raw 0 = -100 C after the offset), never -100 C (diagnostics: identity.firmware_offsets.battery_temperature.unavailable). Community and a third-party dump (raw 1320 = 32.0 C = R217) consistently use (raw-1000)*0.1; 1151 without offset is only proven in the direct MCU2 export. Offset by main firmware (R15): 0x1151 (direct MCU2 path, own producer/exporter evidence) signed16(raw)/10 without\
-    \ offset; 0x1175 (live, Logger path) (raw-1000)/10, observed raw 1176 = 17.6 C = BMS value. Another firmware: the offset is\
+    \ offset; 0x1175 (raw-1000)/10 (for example raw 1176 = 17.6 C). Another firmware: the offset is\
     \ applied only if raw/10 > 80 C and (raw-1000)/10 lies in -40..80 C (diagnostics: identity.firmware_offsets)."
 - key: battery_voltage
   name:
@@ -5306,7 +5306,7 @@ entries:
   source: "V105.8 registers.json inverter: R80 (TXT 667-676)"
   confidence: document_only
   default_enabled: true
-  notes: "0 = software OFF, 1 = ON. Stops the power stage of this unit by software; no electrical isolation (auxiliary electronics and Modbus stay powered). Per unit: the master does not copy it. ON releases only this unit's software stop; an independent fault can keep it stopped. Owner's recollection of one occasion, MCU2 1175: OFF on the master of a 4-unit island parallel plant stopped the whole plant (slaves showed parallel stop F41, LOAD dead); recovery after ON on the master took a while; timing and grid state were not recorded; F19 was not reported. Static firmware analysis, unverified on the device: OFF on any parallel member can reset its peers with F41. A report for another model (SUN-12K) mentions F19, not confirmed here. This sensor only reads; the value is written by the owner-released setting remote_run."
+  notes: "0 = software OFF, 1 = ON. Stops the power stage of this unit by software; no electrical isolation (auxiliary electronics and Modbus stay powered). Per unit: the master does not copy it. ON releases only this unit's software stop; an independent fault can keep it stopped. In a parallel plant, OFF on one member can stop the whole plant (the others can report parallel stop F41, and LOAD can lose supply; with the grid accepted LOAD may stay fed through the relay, unverified); recovery after ON can take a while. Static firmware analysis, unverified on the device: OFF on any parallel member can reset its peers with F41. A report for another model (SUN-12K) mentions F19, not confirmed here. This sensor only reads; the value is written by the owner-released setting remote_run."
 - key: battery_chemistry
   name:
     de: Batterietyp
