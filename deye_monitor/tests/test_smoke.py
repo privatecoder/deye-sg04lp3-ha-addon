@@ -12,7 +12,7 @@ MODULES = [
 
 
 def test_version() -> None:
-    assert deye_monitor.__version__ == "0.5.14"
+    assert deye_monitor.__version__ == "0.5.15"
 
 
 @pytest.mark.parametrize("name", MODULES)

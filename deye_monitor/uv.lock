@@ -186,7 +186,7 @@ wheels = [
 
 [[package]]
 name = "deye-monitor"
-version = "0.5.14"
+version = "0.5.15"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
